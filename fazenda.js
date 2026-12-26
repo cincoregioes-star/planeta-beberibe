@@ -280,8 +280,15 @@ const nTiles=l=>l.ha<=6?8:l.ha<=30?11:14;
 
 /* campo 3D: arar, plantar e colher no lote aberto, ou a demonstração */
 let demo=null;
-const T3={carregar:170,arar:170,plantar:170,colher:140,rocar:180,enfardar:170},NOME3={carregar:'Colhendo',arar:'Arando',plantar:'Plantando',colher:'Colhendo',rocar:'Roçando',enfardar:'Recolhendo a palha'};
-const tipo3=j=>j.op==='arar'?'arar':j.op==='roca'?'rocar':j.op==='enfardar'?'enfardar':/^plantar:(milho|feijao|arroz|mandioca|melancia|cana)$/.test(j.op)?'plantar':/^colher:(milho|feijao|arroz)$/.test(j.op)&&/^col[GMA]$/.test(j.maq)?'colher':/^colher:(mandioca|melancia|caju|coco)$/.test(j.op)?'carregar':null;
+/* serviços cuja máquina aparece com a própria imagem do jogo: [largura no campo, faixas, chão depois, tira a lavoura] */
+const IMG3={grade:[10,11,'s-gradeado',1],sub:[9.5,11,'s-arado',1],calc:[10,10,'s-calcario'],adub:[8.5,8],pulv:[14,6],irrig:[7.5,7],pedra:[10,11],colC:[10,14,'s-palhada',1],colMd:[11,11,'s-palhada',1],plantMd:[10,12,'s-plantado']};
+function imagem3(j,h){const[larg,faixas,para,corta]=IMG3[j.maq],v=vista(),s=S.lotes[j.l],
+ colhe=j.op.startsWith('colher:'),mato=j.op==='herb'&&!s.cult;
+ h.solo=v.solo;h.lavoura=v.lavoura;h.titulo=getOp(j).n;
+ h.img={arq:'m'+MAQ[j.maq].m,larg,faixas,para:j.op==='organ'||(j.maq==='calc'&&s.cult)?null:para,corta:!!(corta||mato),broto:j.maq==='plantMd'};
+ return h}
+const T3={img:170,carregar:170,arar:170,plantar:170,colher:140,rocar:180,enfardar:170},NOME3={carregar:'Colhendo',arar:'Arando',plantar:'Plantando',colher:'Colhendo',rocar:'Roçando',enfardar:'Recolhendo a palha'};
+const tipo3=j=>IMG3[j.maq]?'img':j.op==='arar'?'arar':j.op==='roca'?'rocar':j.op==='enfardar'?'enfardar':/^plantar:(milho|feijao|arroz|melancia|cana|caju|coco)$/.test(j.op)?'plantar':/^colher:(milho|feijao|arroz)$/.test(j.op)&&/^col[GMA]$/.test(j.maq)?'colher':/^colher:(mandioca|melancia|caju|coco)$/.test(j.op)?'carregar':null;
 const tamanho=ha=>ha<=6?1.35:ha<=30?1.7:2.1;
 /* lote sem serviço em 3D: mostra o talhão como está, com a câmera */
 const PLANTA={milho:[[1.1,420/383,1.1],[2.5,257/420,.72]],feijao:[[.6,282/420,.7],[1.15,317/420,.62]],arroz:[[.6,401/420,.6],[1.2,412/420,.6]],mandioca:[[.9,1,1],[1.6,370/361,1]],melancia:[[.55,420/351,1.3],[.6,420/272,1.3]],cana:[[1.4,420/392,.9],[3,403/420,.9]],caju:[[4,420/323,7]],coco:[[8,321/420,8]]};
@@ -294,7 +301,7 @@ function vista(){const l=lote(atualL),s=S.lotes[l.id]||criar(l);let lavoura=null
 const colh3d=()=>{if(Campo3D.falhou())return null;
  if(cena==='demo')return demo;
  if(cena!=='lote'||!atualL)return null;const j=S.jobs.find(j=>j.l===atualL&&tipo3(j));if(!j)return vista();
- const op=tipo3(j);j.id??=Math.random().toString(36).slice(2);return{chave:j.id,tam:tamanho(lote(j.l).ha),op,maq:j.maq,cultura:/^(plantar|colher):/.test(j.op)?j.op.split(':')[1]:'milho',dirigir:j.dirigir,classe:j.trator,job:j}};
+ const op=tipo3(j);j.id??=Math.random().toString(36).slice(2);const h={chave:j.id,tam:tamanho(lote(j.l).ha),op,maq:j.maq,cultura:/^(plantar|colher):/.test(j.op)?j.op.split(':')[1]:'milho',dirigir:j.dirigir,classe:j.trator,job:j};return op==='img'?imagem3(j,h):h};
 function ver3d(dt){const h=colh3d();if(!h){Campo3D.mostrar(false);el.classList.remove('fdir');return false}
  const man=Campo3D.manual();el.classList.toggle('fdir',man);
  const cel=cv.clientWidth<=700,topo=el.querySelector('.fbar').offsetHeight,W=cv.clientWidth,H=cv.clientHeight,
@@ -302,8 +309,8 @@ function ver3d(dt){const h=colh3d();if(!h){Campo3D.mostrar(false);el.classList.r
  if(h===demo&&!man&&!parado&&Campo3D.pronto()){const p=demo.prog+dt*vel/(T3[h.op]*demo.tam*1.3);
   if(demo.contrato&&p>=1){pagarContrato(demo);return false}demo.prog=p%1}
  if(h.job&&Campo3D.pronto())delete h.job.dirigir;
- return Campo3D.quadro(cv,{chave:h.chave,classe:h.classe||tratorSel,dirigir:h.dirigir,solo:h.solo,lavoura:h.lavoura,op:h.op,cultura:h.cultura,maq:h.maq,prog:h.job?Math.min(.999,(h.job.t+acum)/h.job.dur):h.prog,parado,camera,tam:h.tam,pan:[pan2.x/devicePixelRatio,pan2.y/devicePixelRatio],zoom,area,W,H,dt:parado?0:dt,
-  titulo:h.vista?h.nome:(h.contrato?'Contrato · ':h===demo?'Demonstração · ':'')+NOME3[h.op]+(h.op==='arar'?' a terra':h.op==='rocar'?' o mato':h.op==='enfardar'?'':': '+CULT[h.cultura].n),aoAndar:p=>andou(h,p)})}
+ return Campo3D.quadro(cv,{chave:h.chave,classe:h.classe||tratorSel,dirigir:h.dirigir,solo:h.solo,lavoura:h.lavoura,img:h.img,op:h.op,cultura:h.cultura,maq:h.maq,prog:h.job?Math.min(.999,(h.job.t+acum)/h.job.dur):h.prog,parado,camera,tam:h.tam,pan:[pan2.x/devicePixelRatio,pan2.y/devicePixelRatio],zoom,area,W,H,dt:parado?0:dt,
+  titulo:h.titulo?h.titulo:h.vista?h.nome:(h.contrato?'Contrato · ':h===demo?'Demonstração · ':'')+NOME3[h.op]+(h.op==='arar'?' a terra':h.op==='rocar'?' o mato':h.op==='enfardar'?'':': '+CULT[h.cultura].n),aoAndar:p=>andou(h,p)})}
 /* progresso de quem está dirigindo */
 function andou(h,p){
  if(h.job){const j=h.job;if(!S.jobs.includes(j))return;j.t=p*j.dur;acum=0;
@@ -473,7 +480,7 @@ cv.onwheel=e=>{e.preventDefault();zoom=lim(zoom*Math.exp(-e.deltaY*.0012),.4,4);
 let ultP=0;
 const motores={};let motorAtual=null;
 function somMotor(){const ok=aberto&&querSom&&vel&&mod.style.display!=='grid',j=ok&&(cena==='demo'?{maq:demo.maq}:cena==='lote'&&S.jobs.find(j=>j.l===atualL&&j.maq));
- const tipo=!j?null:/^col[GMA]$/.test(j.maq)?'colheitadeira':j.maq==='pulv'?'pulverizador':j.maq==='irrig'?'irrigacao':'trator';
+ const tipo=!j?null:/^col[GMAC]$/.test(j.maq)?'colheitadeira':j.maq==='pulv'?'pulverizador':j.maq==='irrig'?'irrigacao':'trator';
  let a=null;if(tipo){a=motores[tipo];if(!a){a=motores[tipo]=new Audio(`audio/motor-${tipo}.mp3`);a.loop=true}a.volume=VOL.motor}
  if(motorAtual&&motorAtual!==a)motorAtual.pause();motorAtual=a;if(a&&a.paused&&!a.error)a.play().catch(()=>{});
  musica.volume=a&&!a.paused?VOL.musica*.45:VOL.musica;ambiente.volume=VOL.ambiente}
