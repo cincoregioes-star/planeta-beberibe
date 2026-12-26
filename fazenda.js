@@ -65,7 +65,7 @@ const PLAT_DE={milho:'milho',feijao:'graos',arroz:'arroz'};
 const ESTEIRA=90000;
 /* quem já tinha colheitadeira de uma versão anterior recebe as plataformas que ela usava */
 const completar=()=>{if(!S.plat){S.plat={};if(S.frota.colM!==undefined||S.frota.colG!==undefined)S.plat.graos=S.plat.milho=true;if(S.frota.colA!==undefined)S.plat.arroz=true}
- S.esteira??={};S.prev??=[]};
+ S.esteira??={};S.prev??=[];S.seguro??=false;S.hprec??={};S.contr??=null};
 completar();
 const sorteio=dia=>{const c=Math.random()<CHUVA[Math.floor(dia/30)%12];return c?(Math.random()<.08?2:1):0};
 const prever=()=>{while(S.prev.length<6)S.prev.push(sorteio(S.dia+1+S.prev.length))};
@@ -128,6 +128,7 @@ function concluir(j){const l=lote(j.l),s=S.lotes[j.l],op=getOp(j);if(!s)return;
 function fatores(s,c){const media=s.dias?s.soma/s.dias:1;return{
  'Acidez do solo':lim(1-Math.abs(c.ph-s.ph)*.22,.45,1),'Nutrientes (NPK)':lim(.45+(Math.min(s.N,70)+Math.min(s.P,60)+Math.min(s.K,60))/350,0,1),
  'Água':media,'Mato':1-s.mato/220,'Saúde da planta':s.saude/100,
+ 'Rotação de culturas':s.ant?(s.ant===s.cult?.9:1.03):1,
  'Preparo do solo':(s.compact?.88:1)*(s.direto?1.04:1)*(s.gesso?1.04:1)*(1+(s.mo-2)*.03)}}
 function colher(l,s,k){const c=CULT[k],f=fatores(s,c);let q=c.t*l.ha;for(const v of Object.values(f))q*=v;
  if(s.maduro>25)q*=Math.max(.4,1-(s.maduro-25)/90);q=+q.toFixed(1);
@@ -136,11 +137,24 @@ function colher(l,s,k){const c=CULT[k],f=fatores(s,c);let q=c.t*l.ha;for(const v
   if(q>g){receita=(q-g)*S.precos[k]*.85;S.din+=receita}txt=`${g.toFixed(1)} t no silo`+(q>g?` e excedente vendido por ${R(receita)}`:'')}
  else if(Sitio.guarda(k,q)){txt=Sitio.guarda(k,0)}
  else{const frete=S.frota.caminhao!==undefined?1:.9;receita=q*S.precos[k]*frete;S.din+=receita;txt=`vendido por ${R(receita)}`}
+ const sem=Object.values(f).reduce((a,b)=>a*b,1);
+ if(S.seguro&&sem<.6){const v=Math.round((.7-sem)*c.t*l.ha*S.precos[k]);S.din+=v;aviso(`Seguro da safra pagou ${R(v)} por perda em ${l.n}.`)}
+ s.ant=k;
  S.hist.unshift({lote:l.n,c:c.n,q,custo:Math.round(s.custo),f,quando:`${MESES[data().m]}/${data().a}`});S.hist.length=Math.min(S.hist.length,20);
  aviso(`${l.n}: colheita de ${q} t de ${c.n}, ${txt}.`);
  s.N=lim(s.N-28);s.P=lim(s.P-20);s.K=lim(s.K-24);s.ph=+Math.max(4.3,s.ph-.15).toFixed(1);s.gesso=false;s.custo=0;s.soma=0;s.dias=0;s.maduro=0;s.praga=null;
  if(c.perene){s.prog=Math.max(0,1-360/c.dias)}else if(c.soca&&(s.cortes=(s.cortes||0)+1)<4){s.prog=0}else{s.cult=null;s.cortes=0;s.solo='palhada';s.mato=20}
  relatorio(S.hist[0])}
+
+/* ---------- contratos com os vizinhos ---------- */
+const VIZ=['Seu Raimundo','Dona Francisca','Seu Zé Airton','Dona Socorro','Seu Chagas','Dona Neide','Seu Valdemar','Dona Lúcia'];
+const TIPOS=[['arar','arado','milho',520,190],['plantar','plant','milho',430,120],['plantar','plant','feijao',430,120],['colher','colG','milho',900,330],['colher','colM','feijao',850,300],['colher','colA','arroz',950,340]];
+function ofertas(){const mes=Math.floor(S.dia/30);if(S.contr?.mes===mes)return S.contr.lista;
+ const lista=[0,1,2,3].map(i=>{const[op,maq,cultura,paga,gasto]=TIPOS[Math.floor(Math.random()*TIPOS.length)],ha=Math.round(rnd(3,40));
+  return{id:mes+'-'+i,quem:VIZ[Math.floor(Math.random()*VIZ.length)],local:D[Math.floor(Math.random()*D.length)].nome,op,maq,cultura,ha,paga:Math.round(ha*paga*rnd(.9,1.15)/10)*10,gasto:ha*gasto}});
+ S.contr={mes,lista};return lista}
+const nomeServico=c=>(c.op==='arar'?'Arar':c.op==='plantar'?'Plantar '+CULT[c.cultura].n:'Colher '+CULT[c.cultura].n);
+function pagarContrato(h){S.din+=h.paga;aviso(`Contrato entregue a ${h.quem}: recebeu ${R(h.paga)}.`);salvar();demo=null;cena='aerea';painel();hud();sujo=true;telas.contratos()}
 
 /* ---------- um dia ---------- */
 function passarDia(){S.dia++;const{m,d}=data();
@@ -158,7 +172,8 @@ function passarDia(){S.dia++;const{m,d}=data();
  if(forte)aviso('Chuva forte em Beberibe.');
  Sitio.dia();
  if(d===1){const sal=S.func*2100,juros=S.divida*.012;S.din-=sal+juros;if(sal+juros>0)aviso(`Mês novo: salários ${R(sal)}, juros ${R(juros)}.`);
-  for(const k in CULT)S.precos[k]=Math.round(CULT[k].preco*rnd(.82,1.22))}
+  for(const k in CULT){S.precos[k]=Math.round(CULT[k].preco*rnd(.82,1.22));S.hprec[k]=[...(S.hprec[k]||[]),S.precos[k]].slice(-6)}
+  if(S.seguro){const ha=Object.entries(S.lotes).reduce((t,[id,x])=>t+(x.cult?lote(id).ha:0),0),v=ha*40;S.din-=v;if(v)aviso(`Seguro da safra: ${R(v)} (${ha} ha plantados).`)}}
  salvar()}
 
 /* ---------- imagens ---------- */
@@ -222,7 +237,7 @@ document.head.append(css);
 const el=document.createElement('section');el.id='faz';
 el.innerHTML=`<canvas></canvas><div class="fbar"><button data-a="sair">← Planeta</button><b>🚜 Safra Beberibe</b><span id="fdin"></span><span id="fdata"></span>
 <button data-a="vel0">⏸</button><button data-a="vel1" class="on">▶</button><button data-a="vel4">⏩</button><button data-a="som">🔊</button><button data-a="cam" class="on" title="Câmera acompanha a máquina">🎥</button>
-<button data-a="aerea" title="Vista aérea">🛩️<span> Aérea</span></button><button data-a="sitio" title="Sítio">🏡<span> Sítio</span></button><button data-a="estoque" title="Estoque e feira">🧺<span> Estoque</span></button><button data-a="missoes" title="Missões">🏅<span> Missões</span></button><button data-a="mapa" title="Mapa das terras">📍<span> Mapa</span></button><button data-a="calendario" title="Calendário e previsão">📅<span> Calendário</span></button><button data-a="terras" title="Terras">🗺️<span> Terras</span></button><button data-a="frota" title="Máquinas e equipe">🚜<span> Máquinas e equipe</span></button><button data-a="silo" title="Silo e mercado">🌽<span> Silo e mercado</span></button><button data-a="banco" title="Banco">🏦<span> Banco</span></button><button data-a="hist" title="Relatórios">📋<span> Relatórios</span></button><button data-a="ajuda">❓</button></div>
+<button data-a="aerea" title="Vista aérea">🛩️<span> Aérea</span></button><button data-a="sitio" title="Sítio">🏡<span> Sítio</span></button><button data-a="estoque" title="Estoque e feira">🧺<span> Estoque</span></button><button data-a="contratos" title="Contratos">📜<span> Contratos</span></button><button data-a="missoes" title="Missões">🏅<span> Missões</span></button><button data-a="mapa" title="Mapa das terras">📍<span> Mapa</span></button><button data-a="calendario" title="Calendário e previsão">📅<span> Calendário</span></button><button data-a="terras" title="Terras">🗺️<span> Terras</span></button><button data-a="frota" title="Máquinas e equipe">🚜<span> Máquinas e equipe</span></button><button data-a="silo" title="Silo e mercado">🌽<span> Silo e mercado</span></button><button data-a="banco" title="Banco">🏦<span> Banco</span></button><button data-a="hist" title="Relatórios">📋<span> Relatórios</span></button><button data-a="ajuda">❓</button></div>
 <div id="ftoast"></div><div class="fpan"></div><div class="fmod"><div class="fcx"></div></div>`;
 document.body.append(el);
 const cv=el.querySelector('canvas'),g=cv.getContext('2d'),pan=el.querySelector('.fpan'),mod=el.querySelector('.fmod'),cx=el.querySelector('.fcx');
@@ -244,13 +259,15 @@ function ver3d(dt){const h=colh3d();if(!h){Campo3D.mostrar(false);el.classList.r
  const man=Campo3D.manual();el.classList.toggle('fdir',man);
  const cel=cv.clientWidth<=700,topo=el.querySelector('.fbar').offsetHeight,W=cv.clientWidth,H=cv.clientHeight,
  area=man?{x:0,y:topo,w:W,h:H-topo}:{x:0,y:topo,w:cel?W:W-pan.offsetWidth-8,h:(cel?H-pan.offsetHeight-8:H)-topo},parado=!vel||mod.style.display==='grid';
- if(h===demo&&!man&&!parado&&Campo3D.pronto())demo.prog=(demo.prog+dt*vel/(T3[h.op]*demo.tam*1.3))%1;
+ if(h===demo&&!man&&!parado&&Campo3D.pronto()){const p=demo.prog+dt*vel/(T3[h.op]*demo.tam*1.3);
+  if(demo.contrato&&p>=1){pagarContrato(demo);return false}demo.prog=p%1}
  return Campo3D.quadro(cv,{chave:h.chave,op:h.op,cultura:h.cultura,maq:h.maq,prog:h.job?Math.min(.999,(h.job.t+acum)/h.job.dur):h.prog,parado,camera,tam:h.tam,pan:[pan2.x/devicePixelRatio,pan2.y/devicePixelRatio],zoom,area,W,H,dt:parado?0:dt,
-  titulo:(h===demo?'Demonstração · ':'')+NOME3[h.op]+(h.op==='arar'?' a terra':': '+CULT[h.cultura].n),aoAndar:p=>andou(h,p)})}
+  titulo:(h.contrato?'Contrato · ':h===demo?'Demonstração · ':'')+NOME3[h.op]+(h.op==='arar'?' a terra':': '+CULT[h.cultura].n),aoAndar:p=>andou(h,p)})}
 /* progresso de quem está dirigindo */
 function andou(h,p){
  if(h.job){const j=h.job;if(!S.jobs.includes(j))return;j.t=p*j.dur;acum=0;
   if(p>=1){S.jobs.splice(S.jobs.indexOf(j),1);concluir(j);salvar();painel();hud()}}
+ else if(h.contrato){if(h!==demo)return;h.prog=Math.min(p,.999);if(p>=1)pagarContrato(h)}
  else{h.prog=Math.min(p,.999);if(p>=1){toast('Muito bem! Serviço completo.');novaDemo(h.tipo)}}}
 function desenhar(){const W=cv.width=cv.clientWidth*devicePixelRatio,H=cv.height=cv.clientHeight*devicePixelRatio;g.clearRect(0,0,W,H);
  if(cena==='aerea')return aerea(W,H);
@@ -302,7 +319,8 @@ function painelAereo(){const d=D.find(d=>d.id===dist),meus=LOTES.filter(l=>l.d==
 const DEMOS={arar:{op:'arar',maq:'arado',cultura:'milho',n:'🟫 Arar'},plantar:{op:'plantar',maq:'plant',cultura:'milho',n:'🌱 Plantar'},
  colG:{op:'colher',maq:'colG',cultura:'milho',n:'🟩 Colher milho'},colM:{op:'colher',maq:'colM',cultura:'feijao',n:'🟥 Colher feijão'},colA:{op:'colher',maq:'colA',cultura:'arroz',n:'🟧 Colher arroz'}};
 let nDemo=0;const novaDemo=k=>demo={...DEMOS[k],tam:1.7,tipo:k,chave:'demo'+(++nDemo),prog:.02};
-function painel(){if(cena==='demo'){const h=`<b>Campo em 3D</b><small>Treino: não gasta dinheiro nem tempo de jogo. Toque em <b>🕹️ Eu dirijo</b> para assumir a máquina. No computador: setas ou WASD, espaço abaixa o implemento, C muda a câmera.</small><div class="ops">${Object.entries(DEMOS).map(([k,d])=>`<button data-a="demo:${k}" class="${demo.tipo===k?'on':''}">${d.n}</button>`).join('')}<button data-a="aerea">🛩️ Voltar</button></div>`;if(pan.innerHTML!==h)pan.innerHTML=h;return}
+function painel(){if(cena==='demo'&&demo.contrato){const h=`<b>Contrato de ${demo.quem}</b><small>${nomeServico(demo)} · ${demo.ha} ha em ${demo.local} · paga ${R(demo.paga)}</small><div class="ops"><button data-a="aerea">Desistir (perde o diesel)</button></div>`;if(pan.innerHTML!==h)pan.innerHTML=h;return}
+ if(cena==='demo'){const h=`<b>Campo em 3D</b><small>Treino: não gasta dinheiro nem tempo de jogo. Toque em <b>🕹️ Eu dirijo</b> para assumir a máquina. No computador: setas ou WASD, espaço abaixa o implemento, C muda a câmera.</small><div class="ops">${Object.entries(DEMOS).map(([k,d])=>`<button data-a="demo:${k}" class="${demo.tipo===k?'on':''}">${d.n}</button>`).join('')}<button data-a="aerea">🛩️ Voltar</button></div>`;if(pan.innerHTML!==h)pan.innerHTML=h;return}
  if(cena==='aerea'){const h=painelAereo();if(pan.innerHTML!==h)pan.innerHTML=h;return}if(cena==='sitio'){const y=pan.scrollTop;pan.innerHTML=Sitio.painel();pan.scrollTop=y;return}const l=atualL&&lote(atualL);if(!l){pan.innerHTML='Abra 🗺️ Terras para escolher um lote.';return}
  const s=S.lotes[l.id],dn=D.find(d=>d.id===l.d).nome;
  if(!s){pan.innerHTML=`<b>${l.n}</b><small>${dn} · ${l.ha} ha · solo ${SOLOS[l.solo].n} · água: ${l.agua}</small><div class="ops"><button data-a="comprar">Comprar por ${R(l.preco)}</button><button data-a="terras">Ver outros lotes</button></div>`;return}
@@ -335,8 +353,9 @@ const telas={
    return`<button data-a="ver:${l.id}" style="background:${cor(l)[0]};flex:${Math.sqrt(l.ha)}" title="${l.n} · ${cor(l)[1]}">${l.ha} ha${j?' 🚜':''}${s?.cult&&s.prog>=1?' ✅':''}</button>`}).join('')+'</div></div>').join('')+
    '<div class="fleg">'+[['#39435f','à venda'],['#8a5a34','sua, livre'],...Object.entries(CULT).map(([k,c])=>[CORES[k],c.n])].map(([c,n])=>`<span><i style="background:${c}"></i>${n}</span>`).join('')+'</div><small>🚜 serviço em andamento · ✅ pronto para colher</small>')},
  silo(){abrirMod(`<h3>Silo e mercado</h3><small>Capacidade: ${Object.values(S.silo).reduce((a,b)=>a+b,0).toFixed(0)} de ${S.capSilo} t. Os preços mudam todo mês.</small><p><button data-a="silomais">Ampliar 300 t por R$ 60.000</button></p>`+
-  Object.entries(CULT).map(([k,c])=>lin(c.img[1],c.n,`${R(S.precos[k])}/t (média ${R(c.preco)}) · no silo: ${(S.silo[k]||0).toFixed(1)} t`,S.silo[k]?`<button data-a="venderg:${k}">Vender tudo</button>`:'')).join(''))},
- banco(){abrirMod(`<h3>Banco</h3><p>Dívida: <b>${R(S.divida)}</b> · juros de 1,2% ao mês.</p><button data-a="emp:100000">Pegar ${R(100000)}</button> <button data-a="pagar">Pagar até ${R(100000)}</button><p><button data-a="zerar">Recomeçar o jogo</button></p>`)},
+  Object.entries(CULT).map(([k,c])=>lin(c.img[1],c.n,`${R(S.precos[k])}/t (média ${R(c.preco)}) · no silo: ${(S.silo[k]||0).toFixed(1)} t${S.hprec[k]?.length>1?' · últimos meses: '+S.hprec[k].map(R).join(' → '):''}`,S.silo[k]?`<button data-a="venderg:${k}">Vender tudo</button>`:'')).join(''))},
+ banco(){abrirMod(`<h3>Banco</h3><p>Seguro da safra: <b>${S.seguro?'contratado':'sem seguro'}</b> · R$ 40 por hectare plantado ao mês; paga parte da perda quando a safra sai abaixo de 60%.</p><p><button data-a="seguro">${S.seguro?'Cancelar seguro':'Contratar seguro'}</button></p><p>Dívida: <b>${R(S.divida)}</b> · juros de 1,2% ao mês.</p><button data-a="emp:100000">Pegar ${R(100000)}</button> <button data-a="pagar">Pagar até ${R(100000)}</button><p><button data-a="zerar">Recomeçar o jogo</button></p>`)},
+ contratos(){abrirMod('<h3>Contratos com os vizinhos</h3><small>Faça o serviço no campo 3D com a sua mão ou com o ajudante e receba o pagamento. O combustível sai na hora de aceitar. Novas ofertas todo mês.</small>'+(ofertas().length?ofertas().map(c=>lin(null,`<b>${nomeServico(c)}</b> · ${c.ha} ha`,`${c.quem}, ${c.local} · paga ${R(c.paga)} · diesel ${R(c.gasto)}`,`<button data-a="aceitar:${c.id}">Aceitar</button>`)).join(''):'<p>Sem ofertas. Volte no mês que vem.</p>'))},
  hist(){abrirMod('<h3>Relatórios de safra</h3>'+(S.hist.length?S.hist.map(htmlRel).join(''):'<p>Nenhuma colheita ainda.</p>')+'<h3>Diário</h3>'+S.msg.map(m=>`<small>${m}</small>`).join(''))},
  ajuda(){abrirMod(`<h3>Como jogar</h3><ol><li>Em <b>Terras</b>, escolha o distrito e compre um lote (comece por um pequeno).</li><li>Faça a <b>análise de solo</b>. Cate pedras, faça calagem, subsole, are e gradeie.</li><li>Plante de preferência de <b>janeiro a abril</b> (quadra chuvosa). No seco, use lote com água.</li><li>Cuide: adubo, irrigação, mato e pragas. Respeite a carência e use EPI.</li><li>Colha, guarde no silo e venda quando o preço subir.</li><li>Depois da colheita há palhada: dá para fazer <b>plantio direto</b>.</li></ol><small>Lotes, preços, prazos e produtividades são simplificados e fictícios. Para uso no campo, consulte um engenheiro agrônomo.</small>`)}};
 const CORES={milho:'#c9a016',feijao:'#4d8b31',arroz:'#3f9d8f',mandioca:'#8a7a3a',melancia:'#2f6f4f',cana:'#6aa84f',caju:'#c0562f',coco:'#3b7a57'};
@@ -375,6 +394,8 @@ el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  else if(a==='demo'){cena='demo';novaDemo(p);pan2={x:0,y:0};zoom=1;mod.style.display='none'}
  else if(a==='aerea'){cena='aerea';dist=p||dist;pan2={x:0,y:0};zoom=1;mod.style.display='none'}
  else if(a==='sitio'){cena=cena==='sitio'?'aerea':'sitio';pan2={x:0,y:0};zoom=1;mod.style.display='none'}
+ else if(a==='seguro'){S.seguro=!S.seguro;telas.banco()}
+ else if(a==='aceitar'){const c=ofertas().find(x=>x.id===p);if(c&&gasta(c.gasto)){S.contr.lista=S.contr.lista.filter(x=>x!==c);demo={...c,contrato:true,tam:tamanho(c.ha),chave:'c'+c.id,prog:.02};cena='demo';pan2={x:0,y:0};zoom=1;mod.style.display='none'}}
  else if(a==='estoque')Sitio.estoque();else if(a==='missoes')Sitio.missoes();
  else if(telas[a])telas[a]();
  else if(a==='dist'){dist=p;telas.terras()}
