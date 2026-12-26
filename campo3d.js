@@ -87,7 +87,14 @@ function foto(arq){let f=fotos[arq];if(!f){f=fotos[arq]={i:new Image()};f.i.src=
  return f}
 function cartaz(I){const f=foto(I.arq),g=new T.Group(),sp=new T.Sprite(new T.SpriteMaterial({map:f.tex[0],alphaTest:.05,depthTest:false,transparent:true}));
  sp.center.set(.5,.3);sp.scale.set(I.larg,I.larg*f.asp,1);sp.renderOrder=10;g.add(sombra(I.larg*.3,I.larg*.3),sp);cena.add(g);
- return{g,m:null,sp,f,rodas:[],wb:2.45,lado:0}}
+ const v={g,m:null,sp,f,rodas:[],wb:2.45,lado:0,larg:I.larg};
+ if(I.arq==='m22'){v.jato=new T.Sprite(new T.SpriteMaterial({transparent:true,depthTest:false,depthWrite:false}));v.jato.renderOrder=11;v.jato.visible=false;g.add(v.jato)}
+ return v}
+/* o canhão fica no alto do carretel, na ponta esquerda da imagem (direita quando espelhada) */
+function jato(v,t){const j=v.jato,f=foto('jato');if(!f){j.visible=false;return}
+ const M=j.material;if(M.map!==f.tex[v.lado?0:1]){M.map=f.tex[v.lado?0:1];M.needsUpdate=true}
+ const w=v.larg*1.5*(1+Math.sin(t*9)*.03),h=w*f.asp,u=v.lado?.95:.05,dx=(u-.5)*v.larg,dy=(.94-.3)*v.larg*v.f.asp;
+ j.scale.set(w,h,1);j.center.set((v.lado?0:1)-dx/w,-dy/h);M.opacity=.85+Math.sin(t*23)*.12;j.visible=true}
 /* olha a tela: se a máquina anda para a esquerda, espelha a imagem */
 function virar(v){const a=v.g.position.clone().project(cam),b=v.g.position.clone();b.x+=Math.sin(v.g.rotation.y)*3;b.z+=Math.cos(v.g.rotation.y)*3;b.project(cam);
  const dx=b.x-a.x;if(Math.abs(dx)>.01){const l=dx<0?1:0;if(l!==v.lado){v.lado=l;v.sp.material.map=v.f.tex[l]}}}
@@ -333,7 +340,7 @@ if(S.op==='rocar'&&S.fase==='campo'&&S.baixo&&(!S.manual||Math.abs(ds)>.001)){co
   if(id==='cam'||id==='cam2')b.textContent='📷 '+['Seguir','Cabine','De cima','Livre'][S.cam];
   if(id==='imp'){if(S.fase!=='campo')b.style.display='none';b.textContent=(S.baixo?'⬆️ Levantar ':'⬇️ Abaixar ')+(colher?'plataforma':({arar:'arado',plantar:'plantadeira',enfardar:'ancinho',rocar:'lâmina',carregar:'colheita',img:'máquina'})[S.op])}
   if(id==='dirigir'&&S.prog>=1)b.style.display='none'}
- if(S.op==='img')virar(S.veic);
+ if(S.op==='img'){virar(S.veic);if(S.veic.jato){jato(S.veic,performance.now()/1000);S.veic.jato.visible&&=S.fase==='campo'&&S.baixo}}
  ren.render(cena,cam);return true;
 }
 return{quadro,mostrar,falhou:()=>erro,manual:()=>!!S?.manual&&cv?.style.display!=='none',pronto:()=>!!S?.pronto,estado:()=>S};

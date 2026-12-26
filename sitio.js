@@ -14,7 +14,8 @@ const INST={
  farinha:{n:'Casa de farinha',p:40000,x:.5,y:.66,w:2.5},
  castanha:{n:'Fábrica de castanha',p:70000,x:.52,y:.9,w:2.6},
  queijaria:{n:'Queijaria',p:32000,x:.2,y:.66,w:2.4},
- feira:{n:'Barraca de feira',p:5000,x:.82,y:.64,w:1.9}};
+ feira:{n:'Barraca de feira',p:5000,x:.82,y:.64,w:1.9},
+ serraria:{n:'Serraria',p:60000,x:.5,y:.95,w:2.6}};
 /* cap=animais; p=preço; come=kg/dia; prod=[produto,qtd/dia]; engorda=[dias,valor] */
 const BICHOS={
  vaca:{n:'Vaca leiteira',casa:'curral',cap:20,p:6500,come:8,prod:['leite',10],tam:.95},
@@ -26,7 +27,7 @@ const BICHOS={
  tilapia:{n:'Tilápia',casa:'tanque',cap:3000,p:1,come:.008,engorda:[180,9],tam:.38},
  abelha:{n:'Colmeia',casa:'apiario',cap:40,p:350,come:0,prod:['mel',.09],tam:0}};
 const PRODS={leite:{n:'Leite',u:'L',p:2.6},ovos:{n:'Ovos',u:'un',p:.75},queijo:{n:'Queijo coalho',u:'kg',p:42},
- castanha:{n:'Amêndoa de castanha',u:'kg',p:55},farinha:{n:'Farinha',u:'kg',p:6},mel:{n:'Mel',u:'kg',p:30},cera:{n:'Cera de carnaúba',u:'kg',p:38},
+ castanha:{n:'Amêndoa de castanha',u:'kg',p:55},farinha:{n:'Farinha',u:'kg',p:6},mel:{n:'Mel',u:'kg',p:30},cera:{n:'Cera de carnaúba',u:'kg',p:38},madeira:{n:'Tábua de eucalipto',u:'m³',p:480,img:'i-serraria'},
  tomate:{n:'Tomate',u:'kg',p:5,img:'p-tomate'},pimentao:{n:'Pimentão',u:'kg',p:7,img:'p-pimentao'},alface:{n:'Alface',u:'un',p:2.5,img:'p-alface'}};
 const HORTA={tomate:{n:'Tomate',dias:90,sem:600,qtd:700},pimentao:{n:'Pimentão',dias:100,sem:550,qtd:420},alface:{n:'Alface',dias:40,sem:250,qtd:900}};
 const MISS=[
@@ -68,14 +69,15 @@ function dia(){const S=A.S(),s=st(),{m,d}=A.data();
  if(s.inst.queijaria&&(s.prod.leite||0)>=10){const q=Math.min(8,Math.floor(s.prod.leite/10));s.prod.leite-=q*10;ganha('queijo',q)}
  if(s.inst.farinha&&s.prod.mandioca_t>.01){const t=Math.min(1,s.prod.mandioca_t);s.prod.mandioca_t-=t;ganha('farinha',t*300)}
  if(s.inst.castanha&&s.prod.caju_t>.01){const t=Math.min(.5,s.prod.caju_t);s.prod.caju_t-=t;ganha('castanha',t*220)}
- if(s.inst.feira)for(const[k,q]of Object.entries(s.banca)){if(q<=0)continue;const lim={ovos:120,leite:60,alface:80}[k]||25,v=Math.min(q,lim*(.6+Math.random()*.8)),r=v*PRODS[k].p*1.3;s.banca[k]-=v;S.din+=r;soma(s.tot,'feira',r)}
+ if(s.inst.serraria&&s.prod.toras_t>.01){const t=Math.min(8,s.prod.toras_t);s.prod.toras_t-=t;ganha('madeira',t*.5)}
+ if(s.inst.feira)for(const[k,q]of Object.entries(s.banca)){if(q<=0)continue;const lim={ovos:120,leite:60,alface:80,madeira:6}[k]||25,v=Math.min(q,lim*(.6+Math.random()*.8)),r=v*PRODS[k].p*1.3;s.banca[k]-=v;S.din+=r;soma(s.tot,'feira',r)}
  for(const[id,n,pr,ok]of MISS)if(!s.miss[id]&&ok(S,s)){s.miss[id]=1;S.din+=pr;A.aviso(`🏅 Missão cumprida: ${n} (+${A.R(pr)})`)}}
 
 /* ---------- cena ---------- */
 let foco=null,geo=null;
-const ORDEM=['curral','galinheiro','chiqueiro','aprisco','tanque','apiario','estufa','carnauba','farinha','castanha','queijaria','feira'];
+const ORDEM=['curral','galinheiro','chiqueiro','aprisco','tanque','apiario','estufa','carnauba','farinha','castanha','queijaria','feira','serraria'];
 const GRAMA={};
-function desenhar(g,W,H,t,area){const s=st(),k0=devicePixelRatio,col=area.w/k0<700?3:4,lin=12/col;
+function desenhar(g,W,H,t,area){const s=st(),k0=devicePixelRatio,col=area.w/k0<700?3:4,lin=Math.ceil(ORDEM.length/col);
  const cw=area.w/col*area.zoom,ch=(area.h-8*k0)/lin*area.zoom,x0=area.w/2-cw*col/2+area.px,y0=area.topo+area.h/2-ch*lin/2+area.py;
  geo={x0,y0,cw,ch,col};
  g.fillStyle='#5f8a35';g.fillRect(0,0,W,H);
@@ -122,9 +124,10 @@ function painel(){const s=st();
  if(foco==='queijaria')d+=`<small>Transforma 10 L de leite em 1 kg de queijo, até 8 kg por dia. Leite parado: ${fmt(s.prod.leite||0)} L.</small>`;
  if(foco==='farinha')d+=`<small>A mandioca colhida vem para cá e vira farinha (300 kg por tonelada). Na fila: ${fmt(s.prod.mandioca_t||0)} t.</small>`;
  if(foco==='castanha')d+=`<small>O caju colhido vem para cá e vira amêndoa. Na fila: ${fmt(s.prod.caju_t||0)} t.</small>`;
+ if(foco==='serraria')d+=`<small>As toras do pátio são serradas em tábuas, até 8 t por dia. Na fila: ${fmt(s.prod.toras_t||0)} t.</small>`;
  if(foco==='feira')d+='<small>O que você põe na banca vende aos poucos, por 30% a mais.</small><div class="ops">'+bt('estoque','Abrir estoque e banca')+'</div>';
  return d+h}
-const DESC={curral:'Vacas leiteiras e bois de corte.',galinheiro:'Galinhas caipiras: ovos todo dia.',chiqueiro:'Engorda de porcos.',aprisco:'Cabras leiteiras e carneiros.',tanque:'Criação de tilápia em lotes.',apiario:'Colmeias: mel, com mais florada no primeiro semestre.',estufa:'6 canteiros de tomate, pimentão e alface.',carnauba:'Árvore símbolo do Ceará: palha, pó e cera.',farinha:'Beneficia a sua mandioca.',castanha:'Beneficia o seu caju.',queijaria:'Faz queijo coalho do leite.',feira:'Venda direta ao consumidor.'};
+const DESC={curral:'Vacas leiteiras e bois de corte.',galinheiro:'Galinhas caipiras: ovos todo dia.',chiqueiro:'Engorda de porcos.',aprisco:'Cabras leiteiras e carneiros.',tanque:'Criação de tilápia em lotes.',apiario:'Colmeias: mel, com mais florada no primeiro semestre.',estufa:'6 canteiros de tomate, pimentão e alface.',carnauba:'Árvore símbolo do Ceará: palha, pó e cera.',farinha:'Beneficia a sua mandioca.',castanha:'Beneficia o seu caju.',queijaria:'Faz queijo coalho do leite.',feira:'Venda direta ao consumidor.',serraria:'Serra as toras de eucalipto em tábuas.'};
 const valor=(k,r)=>{const b=BICHOS[k];return r.n*(b.p+(b.engorda[1]-b.p)*Math.min(1,(r.idade||0)/b.engorda[0]))*(r.pronto?1:.85)*(.5+(r.saude??100)/200)};
 function estoque(){const s=st(),itens=Object.entries(PRODS).filter(([k])=>(s.prod[k]||0)>=.5||(s.banca[k]||0)>=.5);
  A.abrirMod('<h3>Estoque e feira</h3>'+(itens.length?itens.map(([k,p])=>A.lin(p.img||'q-'+k,p.n,`Estoque ${fmt(s.prod[k]||0)} ${p.u} · na banca ${fmt(s.banca[k]||0)} · ${p.p.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}/${p.u}`,
@@ -147,5 +150,5 @@ function acao(a){const[c,k,q]=a.split(':'),S=A.S(),s=st();
  else if(c==='atacado'){const v=(s.prod[k]||0)+(s.banca[k]||0);const r=v*PRODS[k].p;S.din+=r;s.prod[k]=0;s.banca[k]=0;A.aviso(`Atacado: ${PRODS[k].n} por ${A.R(r)}`);return estoque()}
  else if(c==='banca'){soma(s.banca,k,s.prod[k]||0);s.prod[k]=0;return estoque()}
 }
-window.Sitio={ligar:api=>A=api,dia,guarda,desenhar,toque,painel,acao,estoque,missoes,INST,BICHOS,estado:st};
+window.Sitio={serrar:t=>soma(st().prod,'toras_t',t),ligar:api=>A=api,dia,guarda,desenhar,toque,painel,acao,estoque,missoes,INST,BICHOS,estado:st};
 })();
