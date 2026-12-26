@@ -27,7 +27,7 @@ const tex=arq=>{if(!texs[arq]){const t=texs[arq]=tl.load('faz/'+arq);t.encoding=
 const img=n=>{if(!imgs[n]){const i=imgs[n]=new Image();i.src='faz/'+n+'.jpg'}return imgs[n]};
 
 /* ---------- modelos (chegam como script, também para quem abre pelo link público) ---------- */
-const ARQ={COLHEITADEIRA:'colheitadeira',TRATOR:'trator',ARADO:'arado',PLANTADEIRA:'plantadeira',CARRETA:'carreta',RASTELO:'rastelo',ROCADEIRA:'rocadeira'},modelos={},pedidos={};
+const ARQ={COLHEITADEIRA:'colheitadeira',TRATOR:'trator',ARADO:'arado',PLANTADEIRA:'plantadeira',CARRETA:'carreta',RASTELO:'rastelo',ROCADEIRA:'rocadeira',CELEIRO:'celeiro',SILO:'silo3d'},modelos={},pedidos={};
 const tinta={value:new T.Color(COR.colG)};
 function pedir(n){if(pedidos[n])return;pedidos[n]=true;
  new Promise((ok,nao)=>{const sc=document.createElement('script');sc.src=`faz/${ARQ[n]}-modelo.js`;sc.onload=ok;sc.onerror=nao;document.head.append(sc)}).then(()=>{
@@ -166,10 +166,16 @@ let graos,chaoFn,fundo,kFundo;
 /* preso ao chão: a casa e os silos ficam parados, virados para o campo; árvores em cruz */
 function fixo(arq,x,z,larg,asp,cruz){const h=larg*asp,mat=new T.MeshBasicMaterial({map:tex(arq),alphaTest:.4,side:T.DoubleSide});
  const m=new T.Mesh(cruz?cruzes(larg,h):new T.PlaneGeometry(larg,h),mat);m.position.set(x,cruz?-h*.06:h*.44,z);if(!cruz)m.rotation.y=Math.atan2(-x,-z);fundo.add(m)}
+let predios;
+function erguer(){if(!predios)return;for(const it of predios.itens){const[n,,x,z,,,lugares,e,plano]=it;if(!plano.parent||!modelos[n])continue;
+  for(const[dx,dz]of lugares){const m=modelos[n].clone(true);m.scale.setScalar(e);m.position.set(x+dx,0,z+dz);m.rotation.y=Math.atan2(-x,-z);const s=sombra(6.5*e/(lugares.length>1?2:1),6.5*e/(lugares.length>1?2:1));s.position.set(x+dx,.02,z+dz);predios.g.add(s,m)}
+  predios.g.remove(plano)}}
 function cenario(){if(fundo&&kFundo===K)return;if(fundo)cena.remove(fundo);kFundo=K;fundo=new T.Group();cena.add(fundo);
  chaoFn(900,900,'s-grama.jpg',112,112,-.08,0,fundo);chaoFn(W+14,L+28,'s-bruto.jpg',W/4,L/5,-.04,0xd8c0a0,fundo);
  const n=Math.round(30*K);for(let i=0;i<n;i++){const a=i/n*PI*2,d=i*37%17,coco=i%3;fixo(coco?'p-coco.webp':'p-caju.webp',Math.cos(a)*(W/2+34+d),Math.sin(a)*(L/2+36+d),coco?7:9,coco?1.31:.77,true)}
- fixo('galpao.webp',-W/2-15,L/2+28,20,.52);fixo('silos.webp',W/2+11,L/2+28,17,.76);
+ /* celeiro e silos: imagem plana só até o modelo 3D chegar */
+ predios={g:fundo,itens:[['CELEIRO','galpao.webp',-W/2-15,L/2+28,20,.52,[[0,0]],1.25],['SILO','silos.webp',W/2+11,L/2+28,17,.76,[[-6.5,-1],[0,1.5],[6.5,-1]],1.15]]};
+ for(const it of predios.itens){const[n,arq,x,z,larg,asp]=it;fixo(arq,x,z,larg,asp);it.push(fundo.children[fundo.children.length-1])}
  cena.fog.near=95*K;cena.fog.far=240*K}
 function iniciar(antes){
  try{cv=document.createElement('canvas');cv.style.cssText='pointer-events:none;display:none';antes.after(cv);ren=new T.WebGLRenderer({canvas:cv,antialias:true})}catch(e){erro=true;cv?.remove();return}
@@ -209,6 +215,7 @@ function dirigir(dt){
 function quadro(antes,o){
  if(erro)return false;if(!ren){iniciar(antes);if(erro)return false}
  mostrar(true);if(!S||S.chave!==o.chave)nova(o);
+ pedir('CELEIRO');pedir('SILO');erguer();
  tinta.value.setHex(COR[S.maq]||COR.colG).convertSRGBToLinear();
  const sz=ren.getSize(new T.Vector2());if(sz.x!==o.W||sz.y!==o.H)ren.setSize(o.W,o.H,false);
  pad.style.top=o.area.y+'px';pad.style.bottom=Math.max(0,o.H-o.area.y-o.area.h)+'px';hud.style.top=(o.area.y+6)+'px';velo.style.top=(o.area.y+6)+'px';
