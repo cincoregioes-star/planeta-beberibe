@@ -73,7 +73,7 @@ function nova(o){
  medir(o.tam||1.35);cenario();
  if(grupo){S?.chao.dispose();cena.remove(grupo)}grupo=new T.Group();cena.add(grupo);
  const cfg=OP[o.op],c=caminho(Math.round(cfg.faixas*K));
- S={chave:o.chave,op:o.op,cfg,c,cultura:o.cultura,maq:o.maq,feito:new Uint8Array(NX*NZ),nFeito:0,fase:'campo',manual:false,baixo:true,cam:0,
+ S={quer:o.dirigir,chave:o.chave,op:o.op,cfg,c,cultura:o.cultura,maq:o.maq,feito:new Uint8Array(NX*NZ),nFeito:0,fase:'campo',manual:false,baixo:true,cam:0,
   yaw:0,incl:0,zm:1,foco:[0,0],pan:(o.pan||[0,0]).slice(),v:0,leme:0,x:c.P[0][0],z:c.P[0][1],rumo:0,sA:null,tanque:0,carga:0,descarregando:false,veic:null,imp:null,apoio:null,reb:null,prog:0,tSilo:0,rota:null,ang:null,sujoChao:true,pronto:false,aviso:''};
  /* chão pintado: começa no estado "antes" e o implemento pinta o "depois" */
  const k=document.createElement('canvas');k.width=Math.round(W*PPM);k.height=Math.round(L*PPM);S.k=k.getContext('2d');S.chao=new T.CanvasTexture(k);S.chao.encoding=T.sRGBEncoding;S.chao.anisotropy=8;
@@ -198,7 +198,9 @@ function quadro(antes,o){
  tinta.value.setHex(COR[S.maq]||COR.colG).convertSRGBToLinear();
  const sz=ren.getSize(new T.Vector2());if(sz.x!==o.W||sz.y!==o.H)ren.setSize(o.W,o.H,false);
  pad.style.top=o.area.y+'px';pad.style.bottom=Math.max(0,o.H-o.area.y-o.area.h)+'px';hud.style.top=(o.area.y+6)+'px';velo.style.top=(o.area.y+6)+'px';
- if(!S.pronto&&!montar()){hud.textContent='Carregando as máquinas…';cam.position.set(0,40,70);cam.lookAt(0,0,0);ren.render(cena,cam);return true}
+ pad.style.display=S.pronto?'':'none';
+ if(!S.pronto&&!montar()){velo.style.display='none';hud.textContent='Carregando as máquinas…';cam.position.set(0,40,70);cam.lookAt(0,0,0);ren.render(cena,cam);return true}
+ if(S.quer){S.quer=false;S.veic.g.position.set(S.x,0,S.z);S.veic.g.rotation.y=S.rumo;assumir(true)}
  const c=S.c,colher=S.op==='colher',dt=o.parado?0:Math.min(o.dt,.1),FIMCAMPO=colher?.9:1;
  let ds=0,ativo=S.veic,sH;
  if(S.retomar){S.retomar=false;S.sA=null}
