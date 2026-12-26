@@ -235,16 +235,17 @@ const nTiles=l=>l.ha<=6?8:l.ha<=30?11:14;
 let demo=null;
 const T3={arar:170,plantar:170,colher:140},NOME3={arar:'Arando',plantar:'Plantando',colher:'Colhendo'};
 const tipo3=j=>j.op==='arar'?'arar':/^plantar:(milho|feijao|arroz)$/.test(j.op)?'plantar':/^colher:(milho|feijao|arroz)$/.test(j.op)&&/^col[GMA]$/.test(j.maq)?'colher':null;
+const tamanho=ha=>ha<=6?1.35:ha<=30?1.7:2.1;
 const colh3d=()=>{if(Campo3D.falhou())return null;
  if(cena==='demo')return demo;
  if(cena!=='lote')return null;const j=S.jobs.find(j=>j.l===atualL&&tipo3(j));if(!j)return null;
- const op=tipo3(j);j.id??=Math.random().toString(36).slice(2);return{chave:j.id,op,maq:j.maq,cultura:op==='arar'?'milho':j.op.split(':')[1],job:j}};
+ const op=tipo3(j);j.id??=Math.random().toString(36).slice(2);return{chave:j.id,tam:tamanho(lote(j.l).ha),op,maq:j.maq,cultura:op==='arar'?'milho':j.op.split(':')[1],job:j}};
 function ver3d(dt){const h=colh3d();if(!h){Campo3D.mostrar(false);el.classList.remove('fdir');return false}
  const man=Campo3D.manual();el.classList.toggle('fdir',man);
  const cel=cv.clientWidth<=700,topo=el.querySelector('.fbar').offsetHeight,W=cv.clientWidth,H=cv.clientHeight,
  area=man?{x:0,y:topo,w:W,h:H-topo}:{x:0,y:topo,w:cel?W:W-pan.offsetWidth-8,h:(cel?H-pan.offsetHeight-8:H)-topo},parado=!vel||mod.style.display==='grid';
- if(h===demo&&!man&&!parado&&Campo3D.pronto())demo.prog=(demo.prog+dt*vel/T3[h.op])%1;
- return Campo3D.quadro(cv,{chave:h.chave,op:h.op,cultura:h.cultura,maq:h.maq,prog:h.job?Math.min(.999,(h.job.t+acum)/h.job.dur):h.prog,parado,camera,giro:pan2.x/devicePixelRatio*.006,zoom,area,W,H,dt:parado?0:dt,
+ if(h===demo&&!man&&!parado&&Campo3D.pronto())demo.prog=(demo.prog+dt*vel/(T3[h.op]*demo.tam*1.3))%1;
+ return Campo3D.quadro(cv,{chave:h.chave,op:h.op,cultura:h.cultura,maq:h.maq,prog:h.job?Math.min(.999,(h.job.t+acum)/h.job.dur):h.prog,parado,camera,tam:h.tam,pan:[pan2.x/devicePixelRatio,pan2.y/devicePixelRatio],zoom,area,W,H,dt:parado?0:dt,
   titulo:(h===demo?'Demonstração · ':'')+NOME3[h.op]+(h.op==='arar'?' a terra':': '+CULT[h.cultura].n),aoAndar:p=>andou(h,p)})}
 /* progresso de quem está dirigindo */
 function andou(h,p){
@@ -300,7 +301,7 @@ function painelAereo(){const d=D.find(d=>d.id===dist),meus=LOTES.filter(l=>l.d==
  return`<b>Fazenda de ${d.nome}</b><small>Vista aérea · ${meus} lote(s) seu(s). Toque em um talhão para entrar.</small><div class="ops">${D.map(x=>`<button data-a="aerea:${x.id}" class="${x.id===dist?'on':''}">${x.nome}</button>`).join('')}</div><div class="ops"><button data-a="demo:arar">🎬 Campo 3D: arar, plantar e colher</button></div>`}
 const DEMOS={arar:{op:'arar',maq:'arado',cultura:'milho',n:'🟫 Arar'},plantar:{op:'plantar',maq:'plant',cultura:'milho',n:'🌱 Plantar'},
  colG:{op:'colher',maq:'colG',cultura:'milho',n:'🟩 Colher milho'},colM:{op:'colher',maq:'colM',cultura:'feijao',n:'🟥 Colher feijão'},colA:{op:'colher',maq:'colA',cultura:'arroz',n:'🟧 Colher arroz'}};
-let nDemo=0;const novaDemo=k=>demo={...DEMOS[k],tipo:k,chave:'demo'+(++nDemo),prog:.02};
+let nDemo=0;const novaDemo=k=>demo={...DEMOS[k],tam:1.7,tipo:k,chave:'demo'+(++nDemo),prog:.02};
 function painel(){if(cena==='demo'){const h=`<b>Campo em 3D</b><small>Treino: não gasta dinheiro nem tempo de jogo. Toque em <b>🕹️ Eu dirijo</b> para assumir a máquina. No computador: setas ou WASD, espaço abaixa o implemento, C muda a câmera.</small><div class="ops">${Object.entries(DEMOS).map(([k,d])=>`<button data-a="demo:${k}" class="${demo.tipo===k?'on':''}">${d.n}</button>`).join('')}<button data-a="aerea">🛩️ Voltar</button></div>`;if(pan.innerHTML!==h)pan.innerHTML=h;return}
  if(cena==='aerea'){const h=painelAereo();if(pan.innerHTML!==h)pan.innerHTML=h;return}if(cena==='sitio'){const y=pan.scrollTop;pan.innerHTML=Sitio.painel();pan.scrollTop=y;return}const l=atualL&&lote(atualL);if(!l){pan.innerHTML='Abra 🗺️ Terras para escolher um lote.';return}
  const s=S.lotes[l.id],dn=D.find(d=>d.id===l.d).nome;
@@ -400,9 +401,9 @@ el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
 let dedos=new Map(),pinca=0;
 let ini=null;cv.onpointerdown=e=>{ini=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId);dedos.set(e.pointerId,[e.clientX,e.clientY]);pinca=0};
 cv.onpointermove=e=>{const a=dedos.get(e.pointerId);if(!a)return;dedos.set(e.pointerId,[e.clientX,e.clientY]);
- if(dedos.size===2){const[p,q]=[...dedos.values()],h=Math.hypot(p[0]-q[0],p[1]-q[1]);if(pinca)zoom=lim(zoom*h/pinca,.7,3);pinca=h}else{pan2.x+=(e.clientX-a[0])*devicePixelRatio;pan2.y+=(e.clientY-a[1])*devicePixelRatio}sujo=true};
+ if(dedos.size===2){const[p,q]=[...dedos.values()],h=Math.hypot(p[0]-q[0],p[1]-q[1]);if(pinca)zoom=lim(zoom*h/pinca,.4,4);pinca=h}else{pan2.x+=(e.clientX-a[0])*devicePixelRatio;pan2.y+=(e.clientY-a[1])*devicePixelRatio}sujo=true};
 cv.onpointerup=cv.onpointercancel=e=>{if((cena==='aerea'||cena==='sitio')&&e.type==='pointerup'&&ini&&Math.hypot(e.clientX-ini[0],e.clientY-ini[1])<8){const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)*devicePixelRatio,y=(e.clientY-r.top)*devicePixelRatio;if(cena==='sitio')Sitio.toque(x,y);else{const t=toqueA.find(([,p])=>noPoligono(x,y,p));if(t)ver(t[0])}}dedos.delete(e.pointerId);pinca=0};
-cv.onwheel=e=>{e.preventDefault();zoom=lim(zoom*Math.exp(-e.deltaY*.0012),.7,3);sujo=true};
+cv.onwheel=e=>{e.preventDefault();zoom=lim(zoom*Math.exp(-e.deltaY*.0012),.4,4);sujo=true};
 let ultP=0;
 const motores={};let motorAtual=null;
 function somMotor(){const ok=aberto&&querSom&&vel&&mod.style.display!=='grid',j=ok&&(cena==='demo'?{maq:demo.maq}:cena==='lote'&&S.jobs.find(j=>j.l===atualL&&j.maq));
@@ -411,7 +412,7 @@ function somMotor(){const ok=aberto&&querSom&&vel&&mod.style.display!=='grid',j=
  if(motorAtual&&motorAtual!==a)motorAtual.pause();motorAtual=a;if(a&&a.paused&&!a.error)a.play().catch(()=>{});
  musica.volume=a&&!a.paused?.18:.4}
 function quadro(t){if(!aberto)return;requestAnimationFrame(quadro);const dt=Math.min(.2,(t-antes)/1000||0);antes=t;
- if(mod.style.display!=='grid'&&vel){const h=colh3d();acum+=dt*vel/(h?.job?Math.max(3,T3[h.op]/h.job.dur):S.jobs.some(j=>j.l===atualL)?3:2);if(acum>=1){acum-=1;passarDia();if(!tocando)painel();hud()}
+ if(mod.style.display!=='grid'&&vel){const h=colh3d();acum+=dt*vel/(h?.job?Math.max(3,T3[h.op]*h.tam*1.3/h.job.dur):S.jobs.some(j=>j.l===atualL)?3:2);if(acum>=1){acum-=1;passarDia();if(!tocando)painel();hud()}
   if(S.jobs.length)sujo=true}
  if(cena==='sitio')sujo=true;
  somMotor();
