@@ -1,0 +1,12 @@
+# Planeta Beberibe
+
+Jogo em 3D sobre Beberibe (CE), com o modo de fazenda **Safra Beberibe**: arar, plantar, colher e levar a safra ao silo.
+
+Autor: Prof. Carlos Tavares.
+
+## Como jogar
+Sirva a pasta por um servidor web (GitHub Pages ou `python3 -m http.server`) e abra `index.html`.
+
+## Créditos
+- Modelos 3D das máquinas: [grab3d.com](https://grab3d.com), licença CC0.
+- Three.js e GLTFLoader (licença MIT).

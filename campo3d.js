@@ -1,0 +1,271 @@
+/* Campo em 3D: arar, plantar, colher, descarregar na carreta e levar ao silo.
+   Modelos CC0 (grab3d.com); chão, lavoura e cenário com as imagens do jogo. */
+window.Campo3D=(()=>{
+if(!window.THREE||!THREE.GLTFLoader)return{falhou:()=>true,mostrar(){},quadro(){},manual:()=>false,pronto:()=>false};
+const T=THREE,PI=Math.PI,W=46.4,L=52,EXT=7,CS=.9,NX=Math.ceil(W/CS),NZ=Math.ceil(L/CS);
+const SILO=[27,43];
+const COR={colG:0x3f9e35,colM:0xc9261c,colA:0xf07a12};
+const CULTURA={milho:{img:'p-milho2',h:2.5,dx:.72,dz:.66,a:257/420},feijao:{img:'p-feijao2',h:1.15,dx:.62,dz:.62,a:317/420},arroz:{img:'p-arroz2',h:1.2,dx:.6,dz:.6,a:412/420}};
+const OP={
+ arar:{faixas:12,de:'s-bruto',para:'s-arado',imp:'ARADO',nome:'o arado'},
+ plantar:{faixas:12,de:'s-gradeado',para:'s-plantado',imp:'PLANTADEIRA',nome:'a plantadeira'},
+ colher:{faixas:8,de:'s-plantado',para:'s-palhada',imp:null,nome:'a plataforma'}};
+/* medidas de cada implemento: escala, ponta dianteira, distância até o eixo */
+const IMP={ARADO:{e:1.5,frente:1.8,eixo:1.9},PLANTADEIRA:{e:1.05,frente:.75,eixo:.9},CARRETA:{e:1,frente:2.62,eixo:3.1}};
+let ren,cv,cena,cam,erro=false,hud,pad,velo,lv;
+const tl=new T.TextureLoader(),texs={},imgs={};
+const tex=arq=>{if(!texs[arq]){const t=texs[arq]=tl.load('faz/'+arq);t.encoding=T.sRGBEncoding;t.anisotropy=8}return texs[arq]};
+const img=n=>{if(!imgs[n]){const i=imgs[n]=new Image();i.src='faz/'+n+'.jpg'}return imgs[n]};
+
+/* ---------- modelos (chegam como script, também para quem abre pelo link público) ---------- */
+const ARQ={COLHEITADEIRA:'colheitadeira',TRATOR:'trator',ARADO:'arado',PLANTADEIRA:'plantadeira',CARRETA:'carreta'},modelos={},pedidos={};
+const tinta={value:new T.Color(COR.colG)};
+function pedir(n){if(pedidos[n])return;pedidos[n]=true;
+ new Promise((ok,nao)=>{const sc=document.createElement('script');sc.src=`faz/${ARQ[n]}-modelo.js`;sc.onload=ok;sc.onerror=nao;document.head.append(sc)}).then(()=>{
+  const b=Uint8Array.from(atob(window['MODELO_'+n]),c=>c.charCodeAt(0)).buffer;delete window['MODELO_'+n];
+  const cib=window.createImageBitmap;window.createImageBitmap=undefined;
+  try{new T.GLTFLoader().parse(b,'',g=>{g.scene.traverse(o=>{if(o.isMesh){o.material.metalness=Math.min(o.material.metalness,.15);o.material.roughness=Math.max(o.material.roughness,.55);
+      if(n==='COLHEITADEIRA'&&/body_pbr/.test(o.material.name))o.material.onBeforeCompile=sh=>{sh.uniforms.tinta=tinta;sh.fragmentShader='uniform vec3 tinta;\n'+sh.fragmentShader.replace('#include <map_fragment>',
+       `#include <map_fragment>
+        { vec3 c=diffuseColor.rgb; float am=smoothstep(.35,.6,c.g/max(c.r,.001))*(1.-smoothstep(.2,.45,c.b/max(c.r,.001)));
+          diffuseColor.rgb=mix(c,tinta*(c.r*1.15),am); }`)}}});modelos[n]=g.scene},e=>{erro=true;console.error(e)})}finally{window.createImageBitmap=cib}
+ }).catch(e=>{erro=true;console.error('modelo '+n,e)});}
+
+/* ---------- veículos ---------- */
+function sombra(sx,sz){const m=new T.Mesh(new T.CircleGeometry(1,24),new T.MeshBasicMaterial({color:0,transparent:true,opacity:.22,depthWrite:false}));m.rotation.x=-PI/2;m.scale.set(sx,sz,1);m.position.y=.06;return m}
+function rodasDe(m,pref,lista){return lista.map(([n,r,tipo])=>{const o=m.getObjectByName(pref+'_wheel_'+n);if(o)o.rotation.order='YXZ';return{o,r,tipo}}).filter(x=>x.o)}
+function girar(v,ds,leme){for(const r of v.rodas){r.o.rotation.x+=ds/r.r;r.o.rotation.y=r.tipo==='frente'?leme:r.tipo==='tras'?-leme:0}}
+function trator(){const m=modelos.TRATOR.clone(true),g=new T.Group();g.add(sombra(1.7,3.2),m);cena.add(g);
+ return{g,m,vidro:m.getObjectByName('tractor_windows'),rodas:rodasDe(m,'tractor',[['fl',.5,'frente'],['fr',.5,'frente'],['rl',.8],['rr',.8]]),wb:2.45}}
+function colheitadeira(){const m=modelos.COLHEITADEIRA.clone(true),g=new T.Group();m.position.x=1.09;const s=sombra(2.8,5);g.add(s,m);cena.add(g);
+ return{g,m,molinete:m.getObjectByName('combine-harvester_reel'),rodas:rodasDe(m,'combine-harvester',[['fl',.82],['fr',.82],['rl',.52,'tras'],['rr',.52,'tras']]),wb:3.2}}
+function reboque(n){const I=IMP[n],m=modelos[n].clone(true),g=new T.Group();m.scale.setScalar(I.e);m.position.z=-I.frente;g.add(m);cena.add(g);
+ const pref={PLANTADEIRA:'seed-drill',CARRETA:'farm-trailer'}[n];
+ const v={g,m,I,eixo:null,rodas:!pref?[]:rodasDe(m,pref,n==='CARRETA'?[['fl',.46],['fr',.46],['rl',.46],['rr',.46]]:[['l',.44],['r',.44]])};
+ if(n==='CARRETA'){v.tampa=m.getObjectByName('farm-trailer_tailboard');
+  const t=tex('s-palhada.jpg').clone();t.needsUpdate=true;v.carga=new T.Mesh(new T.PlaneGeometry(1.8,3.9),new T.MeshBasicMaterial({map:t,color:0xffd25a}));v.carga.rotation.x=-PI/2;v.carga.position.set(0,1.1,-.45);v.carga.visible=false;m.add(v.carga)}
+ return v}
+/* puxa o implemento pelo engate */
+function puxar(r,hx,hz,rumo,alt){if(!r.eixo)r.eixo=[hx-Math.sin(rumo)*r.I.eixo,hz-Math.cos(rumo)*r.I.eixo];
+ let dx=hx-r.eixo[0],dz=hz-r.eixo[1],d=Math.hypot(dx,dz)||1;dx/=d;dz/=d;r.eixo=[hx-dx*r.I.eixo,hz-dz*r.I.eixo];
+ r.g.position.set(hx,alt||0,hz);r.g.rotation.y=Math.atan2(dx,dz);return[dx,dz]}
+const engate=(v)=>[v.g.position.x-Math.sin(v.g.rotation.y)*2.3,v.g.position.z-Math.cos(v.g.rotation.y)*2.3];
+
+/* ---------- caminho do ajudante: faixas em vaivém com manobra na cabeceira ---------- */
+function caminho(nf){const lw=W/nf,P=[],ini=[];let s=0;const poe=(x,z)=>{x=-x;const u=P[P.length-1];if(u)s+=Math.hypot(x-u[0],z-u[1]);P.push([x,z,s])};
+ for(let i=0;i<nf;i++){const x=-W/2+lw*(i+.5),d=i%2?-1:1,z=L/2+EXT;poe(x,-d*z);ini.push(s);poe(x,d*z);
+  if(i<nf-1)for(let k=1;k<16;k++){const a=k/16*PI;poe(x+lw/2-Math.cos(a)*lw/2,d*(z+Math.sin(a)*4.5))}}
+ const total=P[P.length-1][2];
+ const ponto=s=>{let a=0,b=P.length-1;if(s<=0)return[P[0][0],P[0][1]+s];if(s>=total)return[P[b][0],P[b][1]];while(b-a>1){const m=(a+b)>>1;P[m][2]<=s?a=m:b=m}
+  const p=P[a],q=P[b],f=(s-p[2])/(q[2]-p[2]||1);return[p[0]+(q[0]-p[0])*f,p[1]+(q[1]-p[1])*f]};
+ return{nf,lw,P,ini,total,ponto,fim:ini[nf-1]+L+2*EXT}}
+
+/* ---------- sessão: um serviço num campo ---------- */
+let S=null,grupo;
+function nova(o){
+ if(grupo){S?.chao.dispose();cena.remove(grupo)}grupo=new T.Group();cena.add(grupo);
+ const cfg=OP[o.op],c=caminho(cfg.faixas);
+ S={chave:o.chave,op:o.op,cfg,c,cultura:o.cultura,maq:o.maq,feito:new Uint8Array(NX*NZ),nFeito:0,fase:'campo',manual:false,baixo:true,cam:0,
+  v:0,leme:0,x:c.P[0][0],z:c.P[0][1],rumo:0,sA:null,tanque:0,carga:0,descarregando:false,veic:null,imp:null,apoio:null,reb:null,prog:0,tSilo:0,rota:null,ang:null,sujoChao:true,pronto:false,aviso:''};
+ /* chão pintado: começa no estado "antes" e o implemento pinta o "depois" */
+ const k=document.createElement('canvas');k.width=928;k.height=1040;S.k=k.getContext('2d');S.chao=new T.CanvasTexture(k);S.chao.encoding=T.sRGBEncoding;S.chao.anisotropy=8;
+ const m=new T.Mesh(new T.PlaneGeometry(W,L),new T.MeshBasicMaterial({map:S.chao}));m.rotation.x=-PI/2;grupo.add(m);
+}
+const padrao=(n)=>{const i=img(n);if(!i.complete||!i.naturalWidth)return null;const q=document.createElement('canvas');q.width=q.height=160;q.getContext('2d').drawImage(i,0,0,160,160);return S.k.createPattern(q,'repeat')};
+function montar(){const cfg=S.cfg,colher=S.op==='colher';
+ const nomes=colher?['COLHEITADEIRA','TRATOR','CARRETA']:['TRATOR',cfg.imp];nomes.forEach(pedir);
+ const de=padrao(cfg.de),para=padrao(cfg.para);if(!nomes.every(n=>modelos[n])||!de||!para)return false;
+ S.para=para;S.k.fillStyle=de;S.k.fillRect(0,0,928,1040);
+ cena.children.filter(o=>o.userData.veiculo).forEach(o=>cena.remove(o));
+ const marca=v=>{v.g.userData.veiculo=true;return v};
+ if(colher){S.veic=marca(colheitadeira());S.apoio=marca(trator());S.reb=marca(reboque('CARRETA'));S.apoio.g.position.set(W/2+6,0,L/2+10);S.apoio.g.rotation.y=PI;plantio(S.cultura,true)}
+ else{S.veic=marca(trator());S.imp=marca(reboque(cfg.imp));if(S.op==='plantar')broto()}
+ S.pronto=true;return true}
+/* lavoura em pé (colheita) ou brotos (plantio) */
+function cruzes(w,h){const pos=[],uv=[],idx=[];for(let k=0;k<3;k++){const a=k*PI/3,x=Math.cos(a)*w/2,z=Math.sin(a)*w/2,b=pos.length/3;
+  pos.push(-x,0,-z, x,0,z, x,h,z, -x,h,-z);uv.push(0,0,1,0,1,1,0,1);idx.push(b,b+1,b+2,b,b+2,b+3)}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);return g}
+function plantas(arq,h,asp,dx,dz,visivel){const pes=[],r=i=>Math.abs(Math.sin(i*91.7)*4375.5)%1;
+ for(let x=-W/2+dx/2;x<W/2;x+=dx)for(let z=-L/2+dz/2;z<L/2;z+=dz)pes.push([x,z]);
+ const m=new T.InstancedMesh(cruzes(h*asp,h),new T.MeshBasicMaterial({map:tex(arq),alphaTest:.45,side:T.DoubleSide}),pes.length),o=new T.Object3D();
+ S.celulas=Array.from({length:NX*NZ},()=>[]);S.mats=[];S.zero=new T.Matrix4().makeScale(0,0,0);
+ pes.forEach(([x,z],i)=>{o.position.set(x+(r(i)-.5)*.22,0,z+(r(i+7)-.5)*.22);o.rotation.y=r(i+3)*PI;o.scale.setScalar(.85+r(i+5)*.3);o.updateMatrix();
+  S.mats[i]=o.matrix.clone();m.setMatrixAt(i,visivel?o.matrix:S.zero);const c=cel(x,z);if(c>=0)S.celulas[c].push(i)});
+ m.frustumCulled=false;grupo.add(m);S.lavoura=m;S.some=visivel}
+const plantio=(c)=>{const C=CULTURA[c];plantas(C.img+'.webp',C.h,C.a,C.dx,C.dz,true)};
+const broto=()=>plantas('p-broto.webp',.42,1,1.1,.8,false);
+
+const cel=(x,z)=>{const i=Math.floor((x+W/2)/CS),j=Math.floor((z+L/2)/CS);return i<0||j<0||i>=NX||j>=NZ?-1:j*NX+i};
+/* o implemento passou por aqui: pinta o chão e corta/planta */
+function trabalhar(x,z,dx,dz,larg){
+ let mudou=false;for(let t=-larg/2;t<=larg/2;t+=CS*.5)for(let f=-.6;f<=.6;f+=CS*.6){const c=cel(x+dz*t+dx*f,z-dx*t+dz*f);
+  if(c<0||S.feito[c])continue;S.feito[c]=1;S.nFeito++;mudou=true;
+  const i=c%NX,j=(c/NX)|0;S.k.fillStyle=S.para;S.k.fillRect(i*CS*20-1,j*CS*20-1,CS*20+2,CS*20+2);
+  if(S.celulas){for(const n of S.celulas[c])S.lavoura.setMatrixAt(n,S.some?S.zero:S.mats[n]);S.lavoura.instanceMatrix.needsUpdate=true}
+  if(S.op==='colher')S.tanque+=1/(NX*NZ*.3)}
+ if(mudou)S.sujoChao=true}
+const cobertura=()=>S.nFeito/(NX*NZ);
+/* refaz o trabalho do ajudante até a distância s do caminho */
+function refazer(s){const c=S.c,atras=S.op==='colher'?-4.4:4.6;for(let q=S.sA||0;q<=s;q+=.7){const[x,z]=c.ponto(q),[x2,z2]=c.ponto(q+.3);const d=Math.hypot(x2-x,z2-z)||1;
+  if(Math.abs(z)<=L/2+1&&Math.abs(x2-x)<.05)trabalhar(x,z-(z2-z)/d*atras,(x2-x)/d,(z2-z)/d,c.lw*1.04)}S.tanque=0}
+
+/* ---------- controles ---------- */
+const tecla={};
+const MAPA={ArrowUp:'acel',KeyW:'acel',ArrowDown:'re',KeyS:'re',ArrowLeft:'esq',KeyA:'esq',ArrowRight:'dir',KeyD:'dir'};
+addEventListener('keydown',e=>{if(!S?.manual||cv.style.display==='none')return;if(MAPA[e.code]){tecla[MAPA[e.code]]=1;e.preventDefault()}
+ if(!e.repeat&&e.code==='Space'){S.baixo=!S.baixo;e.preventDefault()}if(!e.repeat&&e.code==='KeyC')S.cam=(S.cam+1)%3});
+addEventListener('keyup',e=>{if(MAPA[e.code])tecla[MAPA[e.code]]=0});
+addEventListener('blur',()=>{for(const k in tecla)tecla[k]=0});
+const BT='font:inherit;color:#fff;background:#0d1630d9;border:1px solid #6b7fc0;border-radius:14px;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;pointer-events:auto;';
+function montarPainel(antes){
+ lv=document.createElement('div');lv.style.cssText='position:absolute;inset:0;z-index:2;pointer-events:none;display:none';antes.parentNode.append(lv);
+ hud=document.createElement('div');hud.style.cssText='position:absolute;left:8px;background:#0d1630e6;border-radius:8px;padding:6px 10px;font-size:13px;color:#fff;max-width:calc(100% - 140px)';
+ velo=document.createElement('div');velo.style.cssText='position:absolute;right:8px;background:#0d1630e6;border-radius:12px;padding:6px 12px;text-align:center;color:#fff;font-size:11px';
+ pad=document.createElement('div');pad.style.cssText='position:absolute;left:0;right:0;bottom:0;top:0';
+ const bt=(txt,css,id)=>{const b=document.createElement('button');b.type='button';b.textContent=txt;b.style.cssText=BT+'position:absolute;'+css;b.dataset.c=id;pad.append(b);return b};
+ const seg='width:68px;height:68px;font-size:26px;';
+ bt('◀',seg+'left:10px;bottom:14px','esq');bt('▶',seg+'left:86px;bottom:14px','dir');bt('▲',seg+'right:10px;bottom:90px','acel');bt('▼',seg+'right:10px;bottom:14px','re');
+ bt('','right:86px;bottom:14px;padding:12px 14px;font-size:14px','imp');bt('📷 Câmera','right:86px;bottom:74px;padding:10px 14px;font-size:14px','cam');
+ bt('🧑‍🌾 Chamar ajudante','left:10px;bottom:90px;padding:10px 14px;font-size:14px','ajud');
+ bt('🕹️ Eu dirijo','left:50%;transform:translateX(-50%);bottom:14px;padding:12px 22px;font-size:16px;background:#2f7d3a;white-space:nowrap','dirigir');
+ bt('📷','right:10px;bottom:14px;width:52px;height:48px;font-size:20px','cam2');
+ pad.addEventListener('pointerdown',e=>{const b=e.target.closest('button');if(!b||!S)return;e.preventDefault();const c=b.dataset.c;
+  if(c==='esq'||c==='dir'||c==='acel'||c==='re'){tecla[c]=1;b.setPointerCapture(e.pointerId);const solta=()=>{tecla[c]=0;b.onpointerup=b.onpointercancel=b.onlostpointercapture=null};b.onpointerup=b.onpointercancel=b.onlostpointercapture=solta}
+  else if(c==='imp')S.baixo=!S.baixo;else if(c==='cam'||c==='cam2')S.cam=(S.cam+1)%3;else if(c==='dirigir')assumir(true);else if(c==='ajud')assumir(false)});
+ pad.addEventListener('click',e=>e.stopPropagation());
+ lv.append(hud,velo,pad);
+}
+function assumir(m){document.activeElement?.blur();S.manual=m;S.cam=0;S.ang=null;S.v=0;for(const k in tecla)tecla[k]=0;
+ if(m){if(S.fase==='campo'){S.x=S.veic.g.position.x;S.z=S.veic.g.position.z;S.rumo=S.veic.g.rotation.y}else{S.x=S.apoio?S.apoio.g.position.x:S.x;S.z=S.apoio?S.apoio.g.position.z:S.z}S.baixo=S.op!=='colher'?false:true}
+ else{S.descarregando=false;S.sA=null;S.retomar=true}}
+
+/* ---------- cena ---------- */
+function sprite(arq,x,z,larg,asp){const s=new T.Sprite(new T.SpriteMaterial({map:tex(arq),alphaTest:.4}));s.center.set(.5,.06);s.scale.set(larg,larg*asp,1);s.position.set(x,0,z);cena.add(s)}
+let graos;
+function iniciar(antes){
+ try{cv=document.createElement('canvas');cv.style.cssText='pointer-events:none;display:none';antes.after(cv);ren=new T.WebGLRenderer({canvas:cv,antialias:true})}catch(e){erro=true;cv?.remove();return}
+ ren.outputEncoding=T.sRGBEncoding;ren.setPixelRatio(Math.min(devicePixelRatio,1.75));
+ cena=new T.Scene();cena.background=new T.Color(0x9fd3f2);cena.fog=new T.Fog(0xbfe0f0,95,240);
+ cam=new T.PerspectiveCamera(46,1,.3,400);
+ cena.add(new T.HemisphereLight(0xffffff,0x8a7a55,1.05));const sol=new T.DirectionalLight(0xfff0d0,.9);sol.position.set(30,50,20);cena.add(sol);
+ const chao=(w,h,arq,rx,ry,y,cor)=>{const t=tl.load('faz/'+arq);t.encoding=T.sRGBEncoding;t.anisotropy=8;t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(rx,ry);const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:t,color:cor||0xffffff}));m.rotation.x=-PI/2;m.position.y=y;cena.add(m)};
+ chao(520,520,'s-grama.jpg',65,65,-.08);chao(W+14,L+28,'s-bruto.jpg',11,15,-.04,0xd8c0a0);
+ for(let i=0;i<30;i++){const a=i/30*PI*2,r=62+(i*37%17),coco=i%3;sprite(coco?'p-coco.webp':'p-caju.webp',Math.cos(a)*r,Math.sin(a)*r*1.1,coco?7:9,coco?1.31:.77)}
+ sprite('galpao.webp',-38,54,20,.52);sprite('silos.webp',34,54,17,.76);
+ /* grãos caindo: recortes da textura de palha */
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(new Float32Array(270),3));
+ graos=new T.Points(g,new T.PointsMaterial({map:tex('s-palhada.jpg'),color:0xffcc33,size:.3}));graos.frustumCulled=false;graos.visible=false;cena.add(graos);
+ montarPainel(cv);
+}
+function mostrar(v){if(cv){cv.style.display=v?'block':'none';lv.style.display=v?'block':'none'}if(!v&&S){S.manual=false;S.retomar=true;S.sA=null;S.ang=null}}
+const dif=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b)),lim=(v,a,b)=>Math.max(a,Math.min(b,v));
+function jorro(de,para,t,y0=3.3,y1=1.6,arco=.5){const p=graos.geometry.attributes.position;for(let i=0;i<p.count;i++){const f=(i/p.count*3+t*1.4)%1,r=Math.sin(i*12.9)*.16;
+  p.setXYZ(i,de[0]+(para[0]-de[0])*f+r,y0+Math.sin(f*PI)*arco+f*(y1-y0),de[1]+(para[1]-de[1])*f+Math.cos(i*7.1)*.16)}p.needsUpdate=true;graos.visible=true}
+
+/* leva o trator da carreta até um ponto, fazendo a curva */
+function irAte(v,tx,tz,vel,dt){const g=v.g,dx=tx-g.position.x,dz=tz-g.position.z,d=Math.hypot(dx,dz);if(d<.6)return true;
+ const w=lim(dif(Math.atan2(dx,dz),g.rotation.y),-1,1)*dt*(d<5?4:2.2);g.rotation.y+=w;const p=Math.min(d,vel*dt*(d<6?.6:1));
+ g.position.x+=Math.sin(g.rotation.y)*p;g.position.z+=Math.cos(g.rotation.y)*p;girar(v,p,lim(w*8,-.5,.5));return false}
+function puxarCarreta(t,ds){const h=engate(t);puxar(S.reb,h[0],h[1],t.g.rotation.y);girar(S.reb,ds,0);
+ S.reb.carga.visible=S.carga>.02;S.reb.carga.position.y=1.05+Math.min(1,S.carga)*.75}
+
+function dirigir(dt){
+ const colher=S.op==='colher',levando=S.fase==='silo',v=levando&&colher?S.apoio:S.veic;
+ const max=S.fase==='campo'&&S.baixo?(colher?4.2:5):9,ac=tecla.acel?1:0,fr=tecla.re?1:0;
+ if(ac)S.v+=dt*3.2;else if(fr)S.v-=dt*(S.v>0?7:2.5);else S.v*=Math.max(0,1-dt*1.6);
+ S.v=lim(S.v,-3,S.v>max?Math.max(max,S.v-dt*8):max);if(Math.abs(S.v)<.04&&!ac&&!fr)S.v=0;
+ const alvo=((tecla.esq?1:0)-(tecla.dir?1:0))*.62;S.leme+=(alvo-S.leme)*Math.min(1,dt*5);
+ const ds=S.v*dt;S.rumo+=ds*Math.tan(S.leme)/v.wb;S.x=lim(S.x+Math.sin(S.rumo)*ds,-55,55);S.z=lim(S.z+Math.cos(S.rumo)*ds,-55,55);
+ v.g.position.set(S.x,0,S.z);v.g.rotation.y=S.rumo;girar(v,ds,S.leme);return ds}
+
+/* o = {chave, op, cultura, maq, prog, parado, camera, giro, zoom, area, W, H, titulo, dt, aoAndar(prog)} */
+function quadro(antes,o){
+ if(erro)return false;if(!ren){iniciar(antes);if(erro)return false}
+ mostrar(true);if(!S||S.chave!==o.chave)nova(o);
+ tinta.value.setHex(COR[S.maq]||COR.colG).convertSRGBToLinear();
+ const sz=ren.getSize(new T.Vector2());if(sz.x!==o.W||sz.y!==o.H)ren.setSize(o.W,o.H,false);
+ pad.style.top=o.area.y+'px';pad.style.bottom=Math.max(0,o.H-o.area.y-o.area.h)+'px';hud.style.top=(o.area.y+6)+'px';velo.style.top=(o.area.y+6)+'px';
+ if(!S.pronto&&!montar()){hud.textContent='Carregando as máquinas…';cam.position.set(0,40,70);cam.lookAt(0,0,0);ren.render(cena,cam);return true}
+ const c=S.c,colher=S.op==='colher',dt=o.parado?0:Math.min(o.dt,.1),FIMCAMPO=colher?.9:1;
+ let ds=0,ativo=S.veic,sH;
+ if(S.retomar){S.retomar=false;S.sA=null}
+ if(!S.manual){
+  /* ----- ajudante: segue o caminho no ritmo do serviço ----- */
+  const p=lim(o.prog,0,1);
+  if(S.sA!==null&&p<S.prog-.3){nova(o);return true} /* demonstração recomeçou */
+  S.prog=p;sH=Math.min(1,p/FIMCAMPO)*c.fim;
+  if(S.sA===null){refazer(Math.max(0,sH-1));S.sA=sH;S.imp&&(S.imp.eixo=null)}
+  if(p<=FIMCAMPO){S.fase='campo';S.baixo=true;
+   ds=Math.abs(sH-S.sA)<8?sH-S.sA:0;S.sA=sH;
+   const[x,z]=c.ponto(sH),[xa,za]=c.ponto(sH-1.6),[xf,zf]=c.ponto(sH+1.6),rumo=Math.atan2(xf-xa,zf-za);
+   const curva=dif(Math.atan2(c.ponto(sH+4)[0]-x,c.ponto(sH+4)[1]-z),rumo);S.leme+=(lim(curva*1.3,-.6,.6)-S.leme)*.12;
+   S.x=x;S.z=z;S.rumo=rumo;S.veic.g.position.set(x,0,z);S.veic.g.rotation.y=rumo;girar(S.veic,ds,S.leme)}
+  else{if(S.fase!=='silo'){S.fase='silo';S.rota=[[S.apoio.g.position.x,S.apoio.g.position.z],[W/2+5,L/2+6],SILO];refazer(c.fim)}
+   /* carreta leva a safra */
+   S.tanque=0;S.carga=Math.max(S.carga,.8);const f=(p-FIMCAMPO)/(1-FIMCAMPO),r=S.rota,n=r.length-1,u=Math.min(.9999,f/.85)*n,i=Math.floor(u),k=u-i,g=S.apoio.g,
+    tx=r[i][0]+(r[i+1][0]-r[i][0])*k,tz=r[i][1]+(r[i+1][1]-r[i][1])*k,dx=tx-g.position.x,dz=tz-g.position.z,d=Math.hypot(dx,dz);
+   if(d>.05){g.rotation.y+=dif(Math.atan2(dx,dz),g.rotation.y)*.12;g.position.set(tx,0,tz);ds=d;girar(S.apoio,d,0)}
+   if(f>.85){S.carga=Math.max(0,.8*(1-(f-.85)/.15))}ativo=S.apoio}
+ }else{
+  ativo=S.fase==='silo'&&colher?S.apoio:S.veic;if(dt)ds=dirigir(dt);
+ }
+ /* implemento, corte e carreta */
+ if(S.imp){const h=engate(S.veic),noCampo=S.fase==='campo',alto=S.baixo&&(S.manual||Math.abs(S.veic.g.position.z)<L/2+4.5)?0:.55;
+  const[dx,dz]=puxar(S.imp,h[0],h[1],S.veic.g.rotation.y,alto);girar(S.imp,ds,0);
+  if(noCampo&&!alto&&(ds>0||!S.manual)){const m=S.imp.I.frente*S.imp.I.e*.8;trabalhar(h[0]-dx*m,h[1]-dz*m,dx,dz,c.lw*1.04)}}
+ if(colher){const g=S.veic.g,fx=Math.sin(g.rotation.y),fz=Math.cos(g.rotation.y);
+  if(S.fase==='campo'&&S.baixo&&(!S.manual||Math.abs(ds)>.001))trabalhar(g.position.x+fx*4.4,g.position.z+fz*4.4,fx,fz,5.9);
+  if(dt&&S.veic.molinete&&S.baixo&&S.fase==='campo')S.veic.molinete.rotation.x+=dt*5;
+  graos.visible=false;
+  if(S.fase==='campo'){
+   /* o tubo fica à esquerda: o ajudante descarrega nas faixas de ida, quando esse lado já foi colhido */
+   const ida=Math.cos(g.rotation.y)>.9&&Math.abs(g.position.z)<L/2-3,lado=[g.position.x+fz*5.2+fx*4.4,g.position.z-fx*5.2+fz*4.4];
+   if(S.manual){if(S.tanque>.8)S.descarregando=true}
+   else if(S.tanque>.3&&ida&&g.position.z<0)S.descarregando=true;
+   else if(!ida)S.descarregando=false;
+   if(S.descarregando){const t=S.apoio.g,d=Math.hypot(lado[0]-t.position.x,lado[1]-t.position.z);
+    /* encosta direto ao lado e passa a andar junto */
+    if(d>.01){const p=Math.min(d,Math.max(18*dt,d*dt*3)),ux=(lado[0]-t.position.x)/d,uz=(lado[1]-t.position.z)/d;t.position.x+=ux*p;t.position.z+=uz*p;
+     t.rotation.y+=dif(d>4?Math.atan2(ux,uz):g.rotation.y,t.rotation.y)*Math.min(1,dt*4);girar(S.apoio,p,0)}
+    if(d<1.5&&dt){const q=Math.min(S.tanque,dt*.16);S.tanque-=q;S.carga=Math.min(1,S.carga+q*.45);const bx=g.position.x+fz*4.9-fx,bz=g.position.z-fx*4.9-fz;jorro([bx,bz],[bx+fz*.3,bz-fx*.3],performance.now()/1000,3.1,1.8,0);
+     if(S.tanque<=.01)S.descarregando=false}}
+   else if(dt)irAte(S.apoio,W/2+6,lim(g.position.z,-L/2,L/2),7,dt)}
+  puxarCarreta(S.apoio,ds||dt*3);
+  if(S.fase==='silo'){const dist=Math.hypot(S.apoio.g.position.x-SILO[0],S.apoio.g.position.z-SILO[1]);if(S.reb.tampa)S.reb.tampa.rotation.x=dist<6?-1.1:0;
+   if(dist<6&&S.carga>0){const t=S.apoio.g,s0=Math.sin(t.rotation.y),c0=Math.cos(t.rotation.y);jorro([t.position.x-s0*7.6,t.position.z-c0*7.6],[t.position.x-s0*8.8,t.position.z-c0*8.8],performance.now()/1000,1.3,.1,.25);if(S.manual)S.carga=Math.max(0,S.carga-dt*.35)}}}
+ if(S.sujoChao&&(S.nq=(S.nq||0)+1)%2){S.chao.needsUpdate=true;S.sujoChao=false}
+
+ /* ----- progresso de quem dirige ----- */
+ if(S.manual){const cob=cobertura();
+  if(S.fase==='campo'){S.prog=Math.min(FIMCAMPO,cob/.95*FIMCAMPO);
+   if(cob>=.95){if(colher){S.fase='silo';S.descarregando=false;S.tanque=0;S.carga=Math.max(.8,S.carga);S.v=0;S.x=S.apoio.g.position.x;S.z=S.apoio.g.position.z;S.rumo=S.apoio.g.rotation.y;S.ang=null}else S.prog=1}}
+  else if(S.carga<=0&&Math.hypot(S.x-SILO[0],S.z-SILO[1])<6)S.prog=1;
+  o.aoAndar?.(S.prog)}
+
+ /* ----- câmera: atrás, cabine ou de cima ----- */
+ const g=ativo.g,x=g.position.x,z=g.position.z,rumo=g.rotation.y,asp=Math.max(.45,o.area.w/o.area.h),longe=(asp<1.2?1.2/asp:1)/o.zoom;
+ const modo=S.manual?S.cam:(S.cam||(o.camera?0:2));
+ if(S.apoio?.vidro)S.apoio.vidro.visible=true;if(S.veic.vidro)S.veic.vidro.visible=true;
+ if(modo===1){const cb=colher&&ativo===S.veic,f=cb?2.45:-.12,h=cb?4.25:2.5;if(ativo.vidro)ativo.vidro.visible=false;
+  const px=x+Math.sin(rumo)*f,pz=z+Math.cos(rumo)*f,a=rumo+o.giro;cam.position.set(px,h,pz);cam.lookAt(px+Math.sin(a)*10,h-(cb?4:1.9),pz+Math.cos(a)*10);cam.fov=62}
+ else if(modo===0){const alvo=rumo+PI+(S.manual?0:.6);S.ang=S.ang===null?alvo:S.ang+dif(alvo,S.ang)*Math.min(1,o.dt*(S.manual?3:1.4));
+  const a=S.ang+o.giro,d=(S.manual?14:16)*longe;cam.position.set(x+Math.sin(a)*d,(S.manual?7:8)*longe,z+Math.cos(a)*d);cam.lookAt(x+Math.sin(rumo)*3,1.5,z+Math.cos(rumo)*3);cam.fov=46}
+ else{const d=70*longe,a=PI+.5+o.giro;cam.position.set(Math.sin(a)*d,52*longe,Math.cos(a)*d);cam.lookAt(0,0,0);cam.fov=46}
+ cam.aspect=o.W/o.H;cam.setViewOffset(o.W,o.H,o.W/2-(o.area.x+o.area.w/2),o.H/2-(o.area.y+o.area.h/2),o.W,o.H);cam.updateProjectionMatrix();
+
+ /* ----- textos e botões ----- */
+ let txt=`${o.titulo} · ${Math.round(S.prog*100)}%`;
+ if(S.fase==='silo'){const d=Math.hypot(x-SILO[0],z-SILO[1]),rel=dif(Math.atan2(SILO[0]-x,SILO[1]-z),rumo);
+  txt+=S.manual?(d<6?' · descarregando no silo…':` · leve a carreta ao silo: ${Math.round(d)} m ${Math.abs(rel)<.4?'⬆️':Math.abs(rel)>2.6?'⬇️':rel>0?'⬅️':'➡️'}`):' · levando a safra ao silo'}
+ else{if(colher)txt+=` · tanque ${Math.min(100,Math.round(S.tanque*100))}%${S.descarregando?' · descarregando na carreta':''}`;
+  else if(!S.manual)txt+=Math.abs(S.veic.g.position.z)>L/2+4.5?' · manobrando':` · faixa ${Math.min(c.nf,c.ini.filter(s=>s<=(S.sA||0)).length||1)} de ${c.nf}`;
+  if(S.manual&&!S.baixo)txt+=` · abaixe ${S.cfg.nome} para trabalhar`}
+ if(hud.textContent!==txt)hud.textContent=txt;
+ velo.style.display=S.manual?'block':'none';if(S.manual)velo.innerHTML=`<b style="font-size:24px;display:block;line-height:1">${Math.round(Math.abs(S.v)*3.6)}</b>km/h${S.v<0?' · ré':''}`;
+ for(const b of pad.children){const id=b.dataset.c,vis=S.manual?id!=='dirigir'&&id!=='cam2':id==='dirigir'||id==='cam2';b.style.display=vis?'':'none';
+  if(id==='imp'){if(S.fase!=='campo')b.style.display='none';b.textContent=(S.baixo?'⬆️ Levantar ':'⬇️ Abaixar ')+(colher?'plataforma':S.op==='arar'?'arado':'plantadeira')}
+  if(id==='dirigir'&&S.prog>=1)b.style.display='none'}
+ ren.render(cena,cam);return true;
+}
+return{quadro,mostrar,falhou:()=>erro,manual:()=>!!S?.manual&&cv?.style.display!=='none',pronto:()=>!!S?.pronto,estado:()=>S};
+})();

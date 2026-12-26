@@ -1,0 +1,425 @@
+/* Safra Beberibe: modo fazenda. Valores, lotes e preços são fictícios, para o jogo. */
+(()=>{
+const R=v=>'R$ '+Math.round(v).toLocaleString('pt-BR');
+const rnd=(a,b)=>a+Math.random()*(b-a), lim=(v,a=0,b=100)=>Math.max(a,Math.min(b,v));
+const MESES=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+const CHUVA=[.3,.55,.7,.75,.55,.3,.12,.04,.02,.02,.04,.12];
+const SOLOS={arenoso:{n:'Arenoso',seca:1.35},misto:{n:'Franco (misto)',seca:1},argiloso:{n:'Argiloso',seca:.75}};
+/* tratores: classe 1,2,3 */
+const TRATORES={1:{m:1,n:'Trator familiar',preco:90000},2:{m:2,n:'Trator médio cabinado',preco:220000},3:{m:3,n:'Trator grande rodagem dupla',preco:480000}};
+/* preco=compra do implemento; alug=R$/ha (inclui operador e trator); trator=classe mínima; vel=ha por dia; L=diesel por ha */
+const MAQ={
+ arado:{m:4,n:'Arado de discos',preco:28000,alug:260,trator:1,vel:6,L:22},
+ grade:{m:5,n:'Grade aradora',preco:35000,alug:190,trator:1,vel:10,L:12},
+ calc:{m:6,n:'Distribuidor de calcário',preco:30000,alug:110,trator:1,vel:20,L:5},
+ sub:{m:7,n:'Subsolador',preco:25000,alug:210,trator:2,vel:8,L:18},
+ plant:{m:8,n:'Semeadora adubadora de precisão',preco:140000,alug:240,trator:2,vel:14,L:9},
+ adub:{m:9,n:'Adubadora a lanço',preco:22000,alug:80,trator:1,vel:30,L:3},
+ pulv:{m:10,n:'Pulverizador autopropelido',preco:320000,alug:90,trator:0,vel:45,L:2},
+ colG:{m:11,n:'Colheitadeira de grãos grande',preco:950000,alug:520,trator:0,vel:25,L:18},
+ colM:{m:12,n:'Colheitadeira de grãos média',preco:520000,alug:450,trator:0,vel:12,L:15},
+ colA:{m:13,n:'Colheitadeira de arroz de esteiras',preco:680000,alug:560,trator:0,vel:10,L:20},
+ colC:{m:14,n:'Colhedora de cana',preco:1200000,alug:1400,trator:0,vel:9,L:40},
+ colMd:{m:15,n:'Colhedora de mandioca',preco:85000,alug:700,trator:2,vel:4,L:25},
+ plantMd:{m:16,n:'Plantadeira de mandioca',preco:45000,alug:300,trator:1,vel:5,L:10},
+ carreta:{m:17,n:'Carreta transbordo',preco:60000,alug:150,trator:1,vel:15,L:6},
+ caminhao:{m:18,n:'Caminhão graneleiro',preco:380000,alug:0,trator:0,vel:0,L:0},
+ enfard:{m:19,n:'Enfardadeira',preco:110000,alug:220,trator:2,vel:10,L:8},
+ pedra:{m:20,n:'Catadora de pedras',preco:48000,alug:300,trator:2,vel:5,L:14},
+ roca:{m:21,n:'Roçadeira',preco:12000,alug:120,trator:1,vel:10,L:8},
+ irrig:{m:22,n:'Carretel de irrigação',preco:75000,alug:180,trator:0,vel:30,L:12}};
+/* dias até colher, t/ha, R$/t, pH ideal, água ideal, semente R$/ha */
+const CULT={
+ milho:{n:'Milho',dias:120,t:6,preco:1100,ph:6,agua:55,sem:900,col:['colM','colG'],plant:'plant',img:['p-milho1','p-milho2'],silo:1,praga:['Lagarta-do-cartucho','inseticida']},
+ feijao:{n:'Feijão-de-corda',dias:80,t:1.3,preco:5200,ph:5.8,agua:45,sem:450,col:['colM','colG'],plant:'plant',img:['p-feijao1','p-feijao2'],silo:1,praga:['Pulgão','inseticida']},
+ arroz:{n:'Arroz irrigado',dias:130,t:6.5,preco:1500,ph:5.8,agua:80,sem:700,col:['colA'],plant:'plant',img:['p-arroz1','p-arroz2'],silo:1,praga:['Brusone (fungo)','fungicida']},
+ mandioca:{n:'Mandioca',dias:300,t:18,preco:620,ph:5.5,agua:35,sem:1100,col:['colMd'],plant:'plantMd',img:['p-mandioca1','p-mandioca2'],praga:['Ácaro-verde','inseticida']},
+ melancia:{n:'Melancia',dias:75,t:28,preco:850,ph:6.2,agua:60,sem:2600,col:['carreta'],plant:'plant',img:['p-melancia1','p-melancia2'],praga:['Oídio (fungo)','fungicida']},
+ cana:{n:'Cana-de-açúcar',dias:360,t:70,preco:180,ph:5.8,agua:60,sem:3800,col:['colC'],plant:'plant',img:['p-cana1','p-cana2'],soca:1,praga:['Broca-da-cana','inseticida']},
+ caju:{n:'Caju (cajueiro-anão)',dias:420,t:1.6,preco:4800,ph:5.3,agua:30,sem:2200,col:['carreta'],plant:'plant',img:['p-caju','p-caju'],perene:1,praga:['Antracnose (fungo)','fungicida']},
+ coco:{n:'Coqueiro-anão',dias:720,t:14,preco:900,ph:5.8,agua:55,sem:3500,col:['carreta'],plant:'plant',img:['p-coco','p-coco'],perene:1,praga:['Broca-do-olho','inseticida']}};
+/* [nome,ha,solo,água,fator de preço] */
+const D=DISTRITOS;
+const BASE={sede:[18000,'arenoso'],sucatinga:[14000,'arenoso'],parajuru:[15000,'misto'],paripueira:[12000,'arenoso'],itapeim:[10000,'argiloso'],serra:[8000,'misto'],forquilha:[9000,'argiloso']};
+const NOMES={sede:['Quintal do Choró','Sítio Uruanda','Roça do Lucas','Várzea das Falésias','Fazenda Morro Branco','Fazenda Sede Grande'],
+ sucatinga:['Chão do Jangadeiro','Sítio Mamoeiro','Roça da Penha','Várzea do Uruaú','Fazenda Barra','Fazenda Lagoa Grande'],
+ parajuru:['Quintal da Barrinha','Sítio Navegantes','Roça dos Ventos','Várzea do Pirangi','Fazenda Parajuru','Fazenda Catavento'],
+ paripueira:['Quintal do Pesqueiro','Sítio Canto Verde','Roça das Dunas','Várzea da Lagoa','Fazenda Paripueira','Fazenda Carnaubal'],
+ itapeim:['Quintal do Cruzeiro','Sítio São Sebastião','Roça do Vale','Várzea Verde','Fazenda Itapeim','Fazenda Rio Pirangi'],
+ serra:['Quintal da Pedra','Sítio do Félix','Roça da Serra','Baixio do Açude','Fazenda Mandacaru','Fazenda Sertão Alto'],
+ forquilha:['Quintal da Forquilha','Sítio Encruzilhada','Roça do Caju','Várzea Funda','Fazenda Cajueiral','Fazenda Três Caminhos']};
+const HA=[[1,2,4,12,30,80],[1,3,5,10,25,70],[2,3,4,15,35,90],[1,2,5,12,28,60],[2,3,5,15,40,100],[3,4,6,20,45,120],[2,3,5,18,36,95]];
+const LOTES=[];D.forEach((d,i)=>HA[i].forEach((ha,j)=>{const[p,solo]=BASE[d.id];
+ LOTES.push({id:d.id+j,d:d.id,n:NOMES[d.id][j],ha,solo:j==3?'argiloso':solo,agua:j==3?'lagoa/várzea':j%2?'poço':'só chuva',preco:Math.round(ha*p*(j==3?1.2:1)/500)*500,
+ ph0:+(4.6+((i*7+j*3)%9)/10).toFixed(1),n0:25+((i*11+j*13)%30),pedra:(i>=4&&j%2==0)||j==5})}));
+
+/* ---------- estado ---------- */
+const CHAVE='safra-beberibe-1';
+const novo=()=>({v:1,dia:0,din:250000,divida:0,lotes:{},frota:{},trat:{},func:0,silo:{},capSilo:200,precos:{},epi:false,hist:[],jobs:[],msg:[]});
+let S;try{S=JSON.parse(localStorage.getItem(CHAVE))}catch(e){}
+if(!S||S.v!==1)S=novo();
+const salvar=()=>{try{localStorage.setItem(CHAVE,JSON.stringify(S))}catch(e){}};
+for(const k in CULT)S.precos[k]??=CULT[k].preco;
+const PLAT={graos:{n:'Plataforma de grãos (feijão)',preco:60000},milho:{n:'Plataforma de milho',preco:85000},arroz:{n:'Plataforma de arroz',preco:70000}};
+const PLAT_DE={milho:'milho',feijao:'graos',arroz:'arroz'};
+const ESTEIRA=90000;
+/* quem já tinha colheitadeira de uma versão anterior recebe as plataformas que ela usava */
+const completar=()=>{if(!S.plat){S.plat={};if(S.frota.colM!==undefined||S.frota.colG!==undefined)S.plat.graos=S.plat.milho=true;if(S.frota.colA!==undefined)S.plat.arroz=true}
+ S.esteira??={};S.prev??=[]};
+completar();
+const sorteio=dia=>{const c=Math.random()<CHUVA[Math.floor(dia/30)%12];return c?(Math.random()<.08?2:1):0};
+const prever=()=>{while(S.prev.length<6)S.prev.push(sorteio(S.dia+1+S.prev.length))};
+prever();
+const data=()=>{const d=S.dia,m=Math.floor(d/30)%12;return{m,d:d%30+1,a:2027+Math.floor(d/360)}};
+const aviso=t=>{S.msg.unshift(`${data().d}/${MESES[data().m]}: ${t}`);S.msg.length=Math.min(S.msg.length,30);toast(t)};
+const lote=id=>LOTES.find(l=>l.id===id);
+const criar=l=>({solo:'bruto',ph:l.ph0,N:l.n0,P:l.n0-5,K:l.n0+5,um:40,mato:55,pedra:l.pedra,compact:true,mo:2,analise:false,cult:null,prog:0,saude:100,praga:null,carencia:0,soma:0,dias:0,custo:l.preco*0,maduro:0});
+
+/* ---------- operações ---------- */
+const OPS={
+ pedra:{n:'Catar pedras',maq:'pedra',pode:s=>s.pedra&&!s.cult,fim:s=>s.pedra=false},
+ roca:{n:'Roçar o mato',maq:'roca',pode:s=>s.mato>15&&!s.cult,fim:s=>{s.mato=12}},
+ sub:{n:'Subsolar (descompactar)',maq:'sub',pode:s=>s.compact&&!s.cult&&!s.pedra,fim:s=>{s.compact=false}},
+ calc:{n:'Calagem (calcário)',maq:'calc',ins:420,pode:s=>s.ph<6.8,fim:s=>{s.ph=Math.min(7,+(s.ph+.6).toFixed(1));s.calcado=true}},
+ gesso:{n:'Gessagem',maq:'calc',ins:260,pode:s=>!s.gesso,fim:s=>{s.gesso=true}},
+ arar:{n:'Arar',maq:'arado',pode:s=>!s.cult&&!s.pedra&&s.solo!=='arado',fim:s=>{s.solo='arado';s.mato=3;s.mo=Math.max(0,s.mo-.25)}},
+ grade:{n:'Gradear',maq:'grade',pode:s=>!s.cult&&!s.pedra&&s.solo!=='gradeado',fim:s=>{s.solo='gradeado';s.mato=Math.min(s.mato,5)}},
+ adubar:{n:'Adubar (NPK)',maq:'adub',ins:950,pode:s=>true,fim:s=>{s.N=lim(s.N+30);s.P=lim(s.P+25);s.K=lim(s.K+25)}},
+ organ:{n:'Adubo orgânico (esterco)',maq:'calc',ins:600,pode:s=>true,fim:s=>{s.N=lim(s.N+12);s.K=lim(s.K+8);s.mo=Math.min(5,s.mo+.6)}},
+ herb:{n:'Herbicida (mato)',maq:'pulv',ins:190,car:15,pode:s=>s.mato>10,fim:s=>{s.mato=3}},
+ inset:{n:'Inseticida (inseto/ácaro)',maq:'pulv',ins:170,car:14,tipo:'inseticida',pode:s=>s.cult},
+ fung:{n:'Fungicida (doença)',maq:'pulv',ins:210,car:14,tipo:'fungicida',pode:s=>s.cult},
+ bio:{n:'Controle biológico',maq:'pulv',ins:260,car:0,pode:s=>s.cult&&s.praga,fim:s=>{if(Math.random()<.7)s.praga=null;else aviso('O controle biológico não bastou, repita.')}},
+ capina:{n:'Capina manual (sem veneno)',maq:null,ins:320,vel:4,pode:s=>s.mato>10,fim:s=>{s.mato=8}},
+ irrig:{n:'Irrigar',maq:'irrig',ins:60,pode:(s,l)=>l.agua!=='só chuva',fim:s=>{s.um=lim(s.um+35)}},
+ enfardar:{n:'Enfardar a palha (vender)',maq:'enfard',pode:s=>!s.cult&&s.solo==='palhada',fim:(s,l)=>{const v=l.ha*260;S.din+=v;s.solo='bruto';aviso('Fardos vendidos por '+R(v))}}};
+OPS.inset.fim=OPS.fung.fim=null;
+function opPlantar(k){const c=CULT[k];return{n:'Plantar '+c.n,maq:c.plant,ins:c.sem,cult:k,
+ fim:(s)=>{s.direto=s.solo==='palhada';if(s.direto)s.mo=Math.min(5,s.mo+.3);s.cult=k;s.prog=0;s.soma=0;s.dias=0;s.maduro=0;s.saude=100;s.praga=null;s.solo='plantado';
+  const chuva=data().m>=0&&data().m<=4;if(!chuva&&lote(s.id).agua==='só chuva'&&!c.perene)aviso('Atenção: plantio fora da quadra chuvosa e sem irrigação.')}}}
+const opColher=c=>({n:'Colher '+CULT[c].n,maq:CULT[c].col[0],colher:c});
+const getOp=(j)=>j.op.startsWith('plantar:')?opPlantar(j.op.slice(8)):j.op.startsWith('colher:')?opColher(j.op.slice(7)):OPS[j.op];
+
+/* alugar ou usar a própria */
+function custo(l,op,proprio){const M=op.maq&&MAQ[op.maq];let c=(op.ins||0)*l.ha;
+ if(M)c+=proprio?M.L*l.ha*6.3:M.alug*l.ha; return Math.round(c)}
+function maqPropria(op){if(!op.maq)return false;const ids=op.colher?CULT[op.colher].col:[op.maq];
+ if(op.colher&&PLAT_DE[op.colher]&&!S.plat[PLAT_DE[op.colher]])return false;
+ for(const id of ids){const M=MAQ[id];if(S.frota[id]!==undefined&&S.frota[id]>5&&(!M.trator||Object.keys(S.trat).some(t=>t>=M.trator)))return id}return false}
+const capacidade=()=>1+S.func;
+function iniciar(lid,opk){const l=lote(lid),s=S.lotes[lid],op=getOp({op:opk});
+ if(S.jobs.some(j=>j.l===lid))return toast('Este lote já tem um serviço em andamento.');
+ if(S.jobs.length>=capacidade())return toast('Sem operador livre. Contrate funcionários em Máquinas e equipe.');
+ if(op.colher&&s.carencia>0)return toast(`Carência do defensivo: espere ${Math.ceil(s.carencia)} dia(s) para colher.`);
+ const own=maqPropria(op),id=own||op.maq,c=custo(l,{...op,maq:id},!!own);
+ if(S.din<c)return toast('Dinheiro insuficiente. Veja o empréstimo no Banco.');
+ S.din-=c;s.custo+=c;
+ let vel=id?MAQ[id].vel:(op.vel||4);if(own&&S.frota[own]<30)vel*=.6;if(own&&Object.keys(S.trat).includes('3'))vel*=1.3;
+ S.jobs.push({l:lid,op:opk,maq:id,own:!!own,dur:Math.max(id?4:1,l.ha/vel),t:0});
+ if(own){S.frota[own]=Math.max(0,S.frota[own]-Math.min(12,1+l.ha/15))}
+ if((opk==='herb'||opk==='inset'||opk==='fung')&&!S.epi){const m=1500;S.din-=m;s.custo+=m;aviso('Aplicação sem EPI: multa de '+R(m)+'. Compre o kit em Máquinas e equipe.')}
+ salvar();ver(lid)}
+function concluir(j){const l=lote(j.l),s=S.lotes[j.l],op=getOp(j);if(!s)return;
+ if(op.colher){if(j.own&&(j.maq==='colM'||j.maq==='colG')&&!S.esteira[j.maq]&&s.um>60){s.compact=true;aviso(`${l.n}: pneu em solo molhado compactou a terra.`)}return colher(l,s,op.colher)}
+ if(op.car!==undefined)s.carencia=Math.max(s.carencia,op.car);
+ if(op.tipo){if(s.praga&&CULT[s.cult]?.praga[1]===op.tipo){s.praga=null;aviso(`${l.n}: praga controlada.`)}else aviso(`${l.n}: produto errado ou sem praga. Só gasto e carência.`)}
+ else op.fim(s,l);
+ if(!op.cult)aviso(`${l.n}: ${op.n} concluído.`);else aviso(`${l.n}: ${CULT[op.cult].n} plantado.`)}
+function fatores(s,c){const media=s.dias?s.soma/s.dias:1;return{
+ 'Acidez do solo':lim(1-Math.abs(c.ph-s.ph)*.22,.45,1),'Nutrientes (NPK)':lim(.45+(Math.min(s.N,70)+Math.min(s.P,60)+Math.min(s.K,60))/350,0,1),
+ 'Água':media,'Mato':1-s.mato/220,'Saúde da planta':s.saude/100,
+ 'Preparo do solo':(s.compact?.88:1)*(s.direto?1.04:1)*(s.gesso?1.04:1)*(1+(s.mo-2)*.03)}}
+function colher(l,s,k){const c=CULT[k],f=fatores(s,c);let q=c.t*l.ha;for(const v of Object.values(f))q*=v;
+ if(s.maduro>25)q*=Math.max(.4,1-(s.maduro-25)/90);q=+q.toFixed(1);
+ let receita=0,txt;
+ if(c.silo){const livre=S.capSilo-Object.values(S.silo).reduce((a,b)=>a+b,0),g=Math.max(0,Math.min(q,livre));S.silo[k]=(S.silo[k]||0)+g;
+  if(q>g){receita=(q-g)*S.precos[k]*.85;S.din+=receita}txt=`${g.toFixed(1)} t no silo`+(q>g?` e excedente vendido por ${R(receita)}`:'')}
+ else if(Sitio.guarda(k,q)){txt=Sitio.guarda(k,0)}
+ else{const frete=S.frota.caminhao!==undefined?1:.9;receita=q*S.precos[k]*frete;S.din+=receita;txt=`vendido por ${R(receita)}`}
+ S.hist.unshift({lote:l.n,c:c.n,q,custo:Math.round(s.custo),f,quando:`${MESES[data().m]}/${data().a}`});S.hist.length=Math.min(S.hist.length,20);
+ aviso(`${l.n}: colheita de ${q} t de ${c.n}, ${txt}.`);
+ s.N=lim(s.N-28);s.P=lim(s.P-20);s.K=lim(s.K-24);s.ph=+Math.max(4.3,s.ph-.15).toFixed(1);s.gesso=false;s.custo=0;s.soma=0;s.dias=0;s.maduro=0;s.praga=null;
+ if(c.perene){s.prog=Math.max(0,1-360/c.dias)}else if(c.soca&&(s.cortes=(s.cortes||0)+1)<4){s.prog=0}else{s.cult=null;s.cortes=0;s.solo='palhada';s.mato=20}
+ relatorio(S.hist[0])}
+
+/* ---------- um dia ---------- */
+function passarDia(){S.dia++;const{m,d}=data();
+ prever();const tempo=S.prev.shift(),choveu=tempo>0,forte=tempo===2;prever();
+ for(const j of [...S.jobs]){if(aberto&&cena==='lote'&&j.l===atualL&&Campo3D.manual())continue;j.t+=1;if(j.t>=j.dur){S.jobs.splice(S.jobs.indexOf(j),1);concluir(j)}}
+ for(const[id,s]of Object.entries(S.lotes)){const l=lote(id),seca=SOLOS[l.solo].seca;
+  s.um=lim(s.um+(choveu?(forte?45:18):0)-3.2*seca*(s.mo>3?.8:1));
+  s.mato=lim(s.mato+(s.um>30?.55:.12)*(s.direto?.6:1));s.carencia=Math.max(0,s.carencia-1);
+  if(!s.cult)continue;const c=CULT[s.cult],ag=lim(1-Math.max(0,c.agua-s.um)/90-Math.max(0,s.um-c.agua-35)/150,c.perene?.7:.3,1);
+  if(s.prog<1){s.prog=Math.min(1,s.prog+(.55+.45*ag)/c.dias);s.soma+=ag;s.dias++;if(s.prog>=1)aviso(`${l.n}: ${c.n} pronto para colher!`)}else s.maduro++;
+  if(!s.praga&&Math.random()<.008){s.praga=c.praga[0];aviso(`${l.n}: apareceu ${c.praga[0]}!`)}
+  if(s.praga)s.saude=lim(s.saude-.9,30,100);
+  if(s.mato>45)s.saude=lim(s.saude-.15,30,100);
+  if(forte&&Math.random()<.05)s.saude=lim(s.saude-8,30,100)}
+ if(forte)aviso('Chuva forte em Beberibe.');
+ Sitio.dia();
+ if(d===1){const sal=S.func*2100,juros=S.divida*.012;S.din-=sal+juros;if(sal+juros>0)aviso(`Mês novo: salários ${R(sal)}, juros ${R(juros)}.`);
+  for(const k in CULT)S.precos[k]=Math.round(CULT[k].preco*rnd(.82,1.22))}
+ salvar()}
+
+/* ---------- imagens ---------- */
+const IMG={};const carrega=n=>{if(!IMG[n]){const i=new Image();i.src=`faz/${n}.${/^(s-|aer-)/.test(n)?'jpg':'webp'}`;i.onload=()=>sujo=true;IMG[n]=i}return IMG[n]};
+const pronta=n=>{const i=carrega(n);return i.complete&&i.naturalWidth?i:null};
+
+/* ---------- vista aérea ---------- */
+const AEREA={"sede":[[120,170,258,170,250,246,92,246],[276,170,416,170,422,246,268,246],[434,170,574,170,602,246,446,246],[86,252,242,252,228,362,36,362],[262,252,430,252,444,362,250,362],[454,252,608,252,670,362,470,362]],"sucatinga":[[156,146,264,146,252,224,117,224],[284,146,400,146,404,224,275,224],[428,146,535,146,572,224,446,224],[110,231,250,231,230,370,38,370],[272,231,416,231,428,370,253,370],[456,231,584,231,668,370,484,370]],"parajuru":[[158,166,272,166,262,241,120,241],[285,166,406,166,413,241,277,241],[418,166,530,166,570,241,440,241],[115,245,250,245,232,367,48,367],[274,245,420,245,437,367,258,367],[440,245,576,245,642,367,470,367]],"paripueira":[[136,168,268,168,262,244,106,244],[282,168,410,168,422,244,274,244],[424,168,544,168,580,244,434,244],[94,256,254,256,242,362,48,362],[268,256,432,256,444,362,262,362],[444,256,588,256,642,362,458,362]],"itapeim":[[124,157,258,157,250,239,93,239],[273,157,408,157,418,239,267,239],[423,157,554,157,586,239,430,239],[86,252,238,252,232,372,25,372],[262,252,426,252,436,372,250,372],[443,252,600,252,655,372,463,372]],"serra":[[157,133,272,133,262,209,117,209],[285,133,398,133,416,209,278,209],[416,133,535,133,572,209,430,209],[103,223,245,223,228,353,30,353],[272,223,425,223,444,353,256,353],[446,223,590,223,668,353,474,353]],"forquilha":[[148,138,282,138,276,216,120,216],[284,138,410,138,416,216,278,216],[428,138,550,138,586,216,440,216],[108,232,266,232,256,344,62,344],[272,232,420,232,436,344,260,344],[446,232,598,232,646,344,460,344]]};
+let toqueA=[];
+/* ponto (u,v) de dentro do talhão, de 0 a 1 */
+const dentro=(q,u,v)=>{const ax=q[0]+(q[2]-q[0])*u,bx=q[6]+(q[4]-q[6])*u;return[ax+(bx-ax)*v,q[1]+(q[7]-q[1])*v]};
+function aerea(W,H){const k=devicePixelRatio,cel=cv.clientWidth<=700,topo=el.querySelector('.fbar').offsetHeight*k,
+ lw=cel?W:W-pan.offsetWidth*k,lh=(cel?H-pan.offsetHeight*k:H)-topo;
+ g.fillStyle='#2b3a22';g.fillRect(0,0,W,H);const img=pronta('aer-'+dist);toqueA=[];if(!img)return;
+ const e=Math.min(lw/688,lh/384)*zoom*(cel?1.12:1),ox=(lw-688*e)/2+pan2.x,oy=topo+(lh-384*e)/2+pan2.y,P=([x,y])=>[ox+x*e,oy+y*e];
+ /* a própria foto, ampliada e escurecida, preenche as sobras */
+ const c=Math.max(W/688,H/384);g.drawImage(img,(W-688*c)/2,(H-384*c)/2,688*c,384*c);g.fillStyle='rgba(8,14,30,.55)';g.fillRect(0,0,W,H);
+ g.drawImage(img,ox,oy,688*e,384*e);
+ LOTES.filter(l=>l.d===dist).forEach((l,i)=>{const q=AEREA[dist][i],s=S.lotes[l.id],j=S.jobs.find(j=>j.l===l.id),pts=[[0,0],[1,0],[1,1],[0,1]].map(([u,v])=>P(dentro(q,u,v)));
+  const caminho=()=>{g.beginPath();pts.forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.closePath()};
+  if(s){caminho();g.fillStyle=s.cult?CORES[s.cult]+'55':s.solo==='bruto'?'rgba(70,110,30,.35)':'rgba(0,0,0,0)';g.fill()}
+  if(s?.cult){const C=CULT[s.cult],nome=s.prog<.18&&!C.perene?'p-broto':C.img[s.prog<.7?0:1],im=pronta(nome);
+   if(im)for(let b=0;b<4;b++)for(let a=0;a<7;a++){const[x,y]=P(dentro(q,(a+.5)/7,(b+.85)/4)),w=(q[4]-q[6])/7*e*(.6+.55*s.prog),h=w*im.naturalHeight/im.naturalWidth;g.drawImage(im,x-w/2,y-h*.85,w,h)}}
+  caminho();g.lineWidth=(s?3:1.5)*k;g.strokeStyle=s?'#ffd54a':'rgba(255,255,255,.55)';g.stroke();
+  if(j?.maq){const im=pronta('m'+MAQ[j.maq].m);if(im){const[x,y]=P(dentro(q,.5,.25+.7*Math.min(1,(j.t+acum)/j.dur))),w=(q[4]-q[6])*.6*e,h=w*im.naturalHeight/im.naturalWidth;g.save();g.translate(x,y);g.scale(-1,1);g.drawImage(im,-w/2,-h*.82,w,h);g.restore()}}
+  const[cx0,cy0]=P(dentro(q,.5,.5)),f=Math.max(11*k,9.5*e),t1=`${l.ha} ha`,t2=!s?R(l.preco):j?'🚜 em serviço':!s.cult?'sua · livre':s.prog>=1?'✅ colher':CULT[s.cult].n.split(' ')[0];
+  g.font=`600 ${f}px system-ui,sans-serif`;g.textAlign='center';const larg=Math.max(g.measureText(t1).width,g.measureText(t2).width)+f;
+  g.fillStyle=s?'rgba(122,84,10,.9)':'rgba(13,22,48,.78)';g.beginPath();g.roundRect(cx0-larg/2,cy0-f*1.2,larg,f*2.4,f*.4);g.fill();
+  g.fillStyle='#fff';g.fillText(t1,cx0,cy0-f*.15);g.font=`${f*.82}px system-ui,sans-serif`;g.fillText(t2,cx0,cy0+f*.85);g.textAlign='start';
+  toqueA.push([l.id,pts])})}
+const noPoligono=(x,y,p)=>{let d=false;for(let i=0,j=p.length-1;i<p.length;j=i++)if((p[i][1]>y)!==(p[j][1]>y)&&x<(p[j][0]-p[i][0])*(y-p[i][1])/(p[j][1]-p[i][1])+p[i][0])d=!d;return d};
+
+/* ---------- tela ---------- */
+const css=document.createElement('style');css.textContent=`
+#faz{position:fixed;inset:0;z-index:4;display:none;background:linear-gradient(#8ed0f5,#e9d7a2);color:var(--txt,#eef)}
+#faz canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.fbar{position:absolute;left:0;right:0;top:0;display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:8px;background:#0d1630e6;z-index:2}
+.fbar b{margin-right:auto}.fbar button,.fpan button,.fmod button,#bFaz{font:inherit;color:#fff;background:#24345f;border:1px solid #4a5f9a;border-radius:10px;padding:7px 11px;cursor:pointer}
+.fbar button.on{background:#c8862a}
+.fpan{position:absolute;z-index:2;right:8px;bottom:8px;width:min(340px,calc(100% - 16px));max-height:46%;overflow:auto;background:#0d1630f0;border:1px solid #33436e;border-radius:14px;padding:12px;font-size:14px}
+.fpan .ops{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.fpan button.on{background:#c8862a}
+.fpan small,.fmod small{color:#a9b6dd;display:block}
+.fmed{display:grid;grid-template-columns:80px 1fr 34px;gap:6px;align-items:center;font-size:12px}.fmed i{height:7px;background:#263766;border-radius:4px;overflow:hidden}.fmed u{display:block;height:100%;background:#6fe39a}
+.fmod{position:absolute;inset:0;z-index:3;display:none;place-items:center;background:#000a;padding:10px}
+.fcx{background:#121d3d;border:1px solid #33436e;border-radius:16px;width:min(760px,100%);max-height:100%;overflow:auto;padding:14px}
+.flin{display:grid;grid-template-columns:64px 1fr auto;gap:10px;align-items:center;border-bottom:1px solid #26345c;padding:8px 0}
+.flin img{width:64px;height:64px;object-fit:contain}
+#ftoast{pointer-events:none;position:absolute;left:8px;top:104px;z-index:2;max-width:min(360px,90%);background:#0d1630f0;border-left:4px solid #ffc857;border-radius:8px;padding:8px 12px;display:none;font-size:14px}
+#faz.fdir .fpan{display:none}
+#bFaz{background:#2f7d3a;border-color:#6fe39a}
+.flin.sem{grid-template-columns:1fr auto}
+.fabas,.fprev,.fleg{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.fabas button.on,.fgrade button.on{background:#c8862a}
+.fdest{display:flex;flex-wrap:wrap;gap:12px;align-items:center;background:linear-gradient(#2a3a68,#18244a);border-radius:12px;padding:10px}
+.fdest>img{flex:1 1 280px;min-width:0;max-width:100%;max-height:300px;object-fit:contain}.fdest>div{flex:1 1 220px}.fdest p{display:flex;justify-content:space-between;gap:8px;margin:2px 0;border-bottom:1px solid #33436e;font-size:13px}.fdest p span{color:#a9b6dd}.fdest .ops{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.fgrade{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px;margin-top:10px}.fgrade img{width:100%;height:70px;object-fit:contain}
+.fprev span{background:#24345f;border-radius:10px;padding:6px 10px;text-align:center;font-size:12px}.fprev b{display:block;font-size:22px}
+.frola{overflow-x:auto}.fcal{border-collapse:collapse;font-size:12px;width:100%}.fcal th{text-align:left;padding:3px 6px;font-weight:500;white-space:nowrap}.fcal td{border:1px solid #2c3b66;text-align:center;padding:3px;min-width:24px}.fcal .pl{background:#2f7d3a}.fcal .co{background:#c8862a}.fcal .hoje{outline:2px solid #fff;outline-offset:-2px}
+.fmapa{margin:6px 0}.fmapa>div{display:flex;gap:3px}.fmapa button{padding:10px 2px;min-width:44px;font-size:12px}.fleg span{font-size:12px;display:flex;gap:4px;align-items:center}.fleg i{width:12px;height:12px;border-radius:3px}
+@media(max-width:700px){.fbar{gap:4px;padding:6px}.fbar button{padding:6px 8px}.fbar button span{display:none}.fbar b{width:100%;order:-3;margin:0;font-size:14px}.fbar #fdin,.fbar #fdata{order:-2;margin-right:8px;font-size:13px}.fpan{max-height:40%;font-size:13px}#ftoast{top:auto;bottom:calc(40% + 14px)}}`;
+document.head.append(css);
+const el=document.createElement('section');el.id='faz';
+el.innerHTML=`<canvas></canvas><div class="fbar"><button data-a="sair">← Planeta</button><b>🚜 Safra Beberibe</b><span id="fdin"></span><span id="fdata"></span>
+<button data-a="vel0">⏸</button><button data-a="vel1" class="on">▶</button><button data-a="vel4">⏩</button><button data-a="som">🔊</button><button data-a="cam" class="on" title="Câmera acompanha a máquina">🎥</button>
+<button data-a="aerea" title="Vista aérea">🛩️<span> Aérea</span></button><button data-a="sitio" title="Sítio">🏡<span> Sítio</span></button><button data-a="estoque" title="Estoque e feira">🧺<span> Estoque</span></button><button data-a="missoes" title="Missões">🏅<span> Missões</span></button><button data-a="mapa" title="Mapa das terras">📍<span> Mapa</span></button><button data-a="calendario" title="Calendário e previsão">📅<span> Calendário</span></button><button data-a="terras" title="Terras">🗺️<span> Terras</span></button><button data-a="frota" title="Máquinas e equipe">🚜<span> Máquinas e equipe</span></button><button data-a="silo" title="Silo e mercado">🌽<span> Silo e mercado</span></button><button data-a="banco" title="Banco">🏦<span> Banco</span></button><button data-a="hist" title="Relatórios">📋<span> Relatórios</span></button><button data-a="ajuda">❓</button></div>
+<div id="ftoast"></div><div class="fpan"></div><div class="fmod"><div class="fcx"></div></div>`;
+document.body.append(el);
+const cv=el.querySelector('canvas'),g=cv.getContext('2d'),pan=el.querySelector('.fpan'),mod=el.querySelector('.fmod'),cx=el.querySelector('.fcx');
+let camera=true,foco=null,cena='lote',atualL=null,dist='sede',vel=1,acum=0,antes=0,aberto=false,sujo=true,zoom=1,pan2={x:0,y:0};
+let tt;function toast(t){const e=el.querySelector('#ftoast');e.textContent=t;e.style.display='block';clearTimeout(tt);tt=setTimeout(()=>e.style.display='none',4200)}
+const musica=new Audio('audio/fazenda.mp3');musica.loop=true;musica.volume=.4;let querSom=true;
+const nTiles=l=>l.ha<=6?8:l.ha<=30?11:14;
+
+/* campo 3D: arar, plantar e colher no lote aberto, ou a demonstração */
+let demo=null;
+const T3={arar:170,plantar:170,colher:140},NOME3={arar:'Arando',plantar:'Plantando',colher:'Colhendo'};
+const tipo3=j=>j.op==='arar'?'arar':/^plantar:(milho|feijao|arroz)$/.test(j.op)?'plantar':/^colher:(milho|feijao|arroz)$/.test(j.op)&&/^col[GMA]$/.test(j.maq)?'colher':null;
+const colh3d=()=>{if(Campo3D.falhou())return null;
+ if(cena==='demo')return demo;
+ if(cena!=='lote')return null;const j=S.jobs.find(j=>j.l===atualL&&tipo3(j));if(!j)return null;
+ const op=tipo3(j);j.id??=Math.random().toString(36).slice(2);return{chave:j.id,op,maq:j.maq,cultura:op==='arar'?'milho':j.op.split(':')[1],job:j}};
+function ver3d(dt){const h=colh3d();if(!h){Campo3D.mostrar(false);el.classList.remove('fdir');return false}
+ const man=Campo3D.manual();el.classList.toggle('fdir',man);
+ const cel=cv.clientWidth<=700,topo=el.querySelector('.fbar').offsetHeight,W=cv.clientWidth,H=cv.clientHeight,
+ area=man?{x:0,y:topo,w:W,h:H-topo}:{x:0,y:topo,w:cel?W:W-pan.offsetWidth-8,h:(cel?H-pan.offsetHeight-8:H)-topo},parado=!vel||mod.style.display==='grid';
+ if(h===demo&&!man&&!parado&&Campo3D.pronto())demo.prog=(demo.prog+dt*vel/T3[h.op])%1;
+ return Campo3D.quadro(cv,{chave:h.chave,op:h.op,cultura:h.cultura,maq:h.maq,prog:h.job?Math.min(.999,(h.job.t+acum)/h.job.dur):h.prog,parado,camera,giro:pan2.x/devicePixelRatio*.006,zoom,area,W,H,dt:parado?0:dt,
+  titulo:(h===demo?'Demonstração · ':'')+NOME3[h.op]+(h.op==='arar'?' a terra':': '+CULT[h.cultura].n),aoAndar:p=>andou(h,p)})}
+/* progresso de quem está dirigindo */
+function andou(h,p){
+ if(h.job){const j=h.job;if(!S.jobs.includes(j))return;j.t=p*j.dur;acum=0;
+  if(p>=1){S.jobs.splice(S.jobs.indexOf(j),1);concluir(j);salvar();painel();hud()}}
+ else{h.prog=Math.min(p,.999);if(p>=1){toast('Muito bem! Serviço completo.');novaDemo(h.tipo)}}}
+function desenhar(){const W=cv.width=cv.clientWidth*devicePixelRatio,H=cv.height=cv.clientHeight*devicePixelRatio;g.clearRect(0,0,W,H);
+ if(cena==='aerea')return aerea(W,H);
+ if(colh3d())return;
+ if(cena==='sitio'){const k=devicePixelRatio,cel=cv.clientWidth<=700,topo=el.querySelector('.fbar').offsetHeight*k;
+  return Sitio.desenhar(g,W,H,performance.now(),{topo,w:cel?W:W-pan.offsetWidth*k,h:(cel?H-pan.offsetHeight*k:H)-topo,zoom,px:pan2.x,py:pan2.y})}
+ const l=atualL&&lote(atualL);if(!l)return;const s=S.lotes[l.id];const n=nTiles(l);
+ const k=devicePixelRatio,cel=cv.clientWidth<=700,topo=el.querySelector('.fbar').offsetHeight*k,
+ livreW=cel?W:W-pan.offsetWidth*k,livreH=(cel?H-pan.offsetHeight*k-8*k:H)-topo;
+ const jc=S.jobs.find(j=>j.l===l.id&&j.maq),segue=camera&&!!jc,mx=n/2,my=(jc?Math.min(.999,(jc.t+acum)/jc.dur)*n:0)+.8;
+ const tw=Math.min(livreW/(n+1),livreH/(n*.5+2.8))*zoom*(segue?lim(n/6,1.3,1.8):1),th=tw/2;
+ let ox=livreW/2+pan2.x,oy=topo+livreH/2-n*th/2+th*1.2+pan2.y;
+ if(segue){const ax=livreW/2-(mx-my)*tw/2+pan2.x,ay=topo+livreH*.6-(mx+my)*th/2+pan2.y;
+  if(!foco||foco.l!==l.id||foco.w!==W)foco={l:l.id,w:W,x:ax,y:ay};const s2=Math.hypot(ax-foco.x,ay-foco.y)>tw*2?1:.3;foco.x+=(ax-foco.x)*s2;foco.y+=(ay-foco.y)*s2;ox=foco.x;oy=foco.y}else foco=null;
+ const P=(x,y)=>[ox+(x-y)*tw/2,oy+(x+y)*th/2];
+ const grama=pronta('s-grama');if(grama){const p=g.createPattern(grama,'repeat');g.save();g.translate(ox,oy);g.scale(tw/256,th/256);g.fillStyle=p;g.fillRect(-ox*256/tw,-oy*256/th,W*256/tw,H*256/th);g.restore()}
+ const spr=(nome,x,y,larg,esp)=>{const i=pronta(nome);if(!i)return;const[px,py]=P(x,y),w=tw*larg,h=w*i.naturalHeight/i.naturalWidth;
+  g.save();g.translate(px,py);if(esp)g.scale(-1,1);g.drawImage(i,-w/2,-h*.82,w,h);g.restore()};
+ spr('silos',-1.2,n*.35,3);spr('galpao',n*.35,-1.4,3.6);
+ const job=S.jobs.find(j=>j.l===l.id),frac=job?Math.min(.999,(job.t+acum)/job.dur):0,linha=frac*n;
+ let soloN=s?'s-'+s.solo:'s-bruto';
+ const novoSolo=job&&({arar:'s-arado',grade:'s-gradeado',calc:'s-calcario',gesso:'s-calcario',roca:'s-palhada',organ:'s-arado'}[job.op]||(job.op.startsWith('plantar')?'s-plantado':job.op.startsWith('colher')&&!CULT[s.cult]?.perene?'s-palhada':null));
+ const feito=(x,y)=>job&&y+.5<linha;
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+  const nome=feito(x,y)&&novoSolo?novoSolo:soloN,i=pronta(nome),[px,py]=P(x,y);
+  g.save();g.beginPath();g.moveTo(px,py);g.lineTo(px+tw/2,py+th/2);g.lineTo(px,py+th);g.lineTo(px-tw/2,py+th/2);g.closePath();
+  if(i){g.clip();g.transform(tw/2,th/2,-tw/2,th/2,px,py);const p=i.naturalWidth/4;g.drawImage(i,(x%4)*p,(y%4)*p,p,p,0,0,1.02,1.02)}else{g.fillStyle='#8a5a34';g.fill()}
+  g.restore();
+  if(s&&s.um>70){g.fillStyle='rgba(30,50,90,.18)';g.beginPath();g.moveTo(px,py);g.lineTo(px+tw/2,py+th/2);g.lineTo(px,py+th);g.lineTo(px-tw/2,py+th/2);g.fill()}}
+ const mq=job&&job.maq&&MAQ[job.maq];
+ for(let k=0;k<2*n-1;k++)for(let x=Math.max(0,k-n+1);x<=Math.min(k,n-1);x++){const y=k-x,h=Math.floor(Math.abs(Math.sin(x*127.1+y*311.7)*43758.5)%1*10);
+  if(s){const colhido=feito(x,y)&&job.op.startsWith('colher'),plantado=feito(x,y)&&job.op.startsWith('plantar');
+   if(plantado)spr('p-broto',x+.5,y+.6,.45);
+   if(s.cult&&(!colhido||CULT[s.cult].perene)){const c=CULT[s.cult],arv=c.perene;
+    if(!arv||(x%3===1&&y%3===1)){const nome=s.prog<.18&&!arv?'p-broto':c.img[s.prog<.7?0:1];
+     spr(nome,x+.5,y+.65,arv?.8+2*s.prog:(s.prog<.18?.5:s.prog<.7?.75:1.05))}}
+   if(s.mato>20&&h<s.mato/12&&!(feito(x,y)&&/roca|herb|capina|arar/.test(job.op)))spr('p-mato',x+.3,y+.75,.5)}
+  else if(h<5)spr('p-mato',x+.2+h*.14,y+.5+(x*3+y)%4*.12,.45+h*.07)}
+ if(mq){spr('m'+mq.m,n/2,linha+.8+(vel?Math.sin(performance.now()/45)*.012:0),l.ha<=6?3:3.8,true)}
+ else if(job){g.font=`${tw*.6}px sans-serif`;const[px,py]=P(n/2,linha+.5);g.fillText('🧑‍🌾',px,py)}
+ else{const own=Object.keys(S.trat).sort().pop();if(own)spr('m'+own,n+.6,n*.5,2.2)}}
+
+const med=(n,v,max=100,txt)=>`<div class="fmed"><span>${n}</span><i><u style="width:${lim(v/max*100)}%"></u></i><span>${txt??Math.round(v)}</span></div>`;
+function proximo(l,s){if(!s.analise)return'Faça a análise de solo.';if(s.cult){if(s.praga)return`Combata: ${s.praga}.`;if(s.prog>=1)return'Colha agora.';if(s.mato>40)return'Controle o mato.';if(s.um<CULT[s.cult].agua-20)return l.agua==='só chuva'?'Falta água; aguarde chuva.':'Irrigue.';if(s.N<35)return'Faça adubação de cobertura.';return'Acompanhe o crescimento.'}
+ if(s.pedra)return'Cate as pedras.';if(s.ph<5.5)return'Corrija a acidez com calagem.';if(s.compact)return'Subsole para descompactar.';if(s.solo==='bruto')return s.mato>30?'Roce ou are o terreno.':'Are ou gradeie.';if(s.solo==='arado')return'Passe a grade.';return'Escolha a cultura e plante.'}
+let tocando=false;pan.addEventListener('pointerdown',()=>tocando=true);addEventListener('pointerup',()=>setTimeout(()=>tocando=false,50));
+function painelAereo(){const d=D.find(d=>d.id===dist),meus=LOTES.filter(l=>l.d===dist&&S.lotes[l.id]).length;
+ return`<b>Fazenda de ${d.nome}</b><small>Vista aérea · ${meus} lote(s) seu(s). Toque em um talhão para entrar.</small><div class="ops">${D.map(x=>`<button data-a="aerea:${x.id}" class="${x.id===dist?'on':''}">${x.nome}</button>`).join('')}</div><div class="ops"><button data-a="demo:arar">🎬 Campo 3D: arar, plantar e colher</button></div>`}
+const DEMOS={arar:{op:'arar',maq:'arado',cultura:'milho',n:'🟫 Arar'},plantar:{op:'plantar',maq:'plant',cultura:'milho',n:'🌱 Plantar'},
+ colG:{op:'colher',maq:'colG',cultura:'milho',n:'🟩 Colher milho'},colM:{op:'colher',maq:'colM',cultura:'feijao',n:'🟥 Colher feijão'},colA:{op:'colher',maq:'colA',cultura:'arroz',n:'🟧 Colher arroz'}};
+let nDemo=0;const novaDemo=k=>demo={...DEMOS[k],tipo:k,chave:'demo'+(++nDemo),prog:.02};
+function painel(){if(cena==='demo'){const h=`<b>Campo em 3D</b><small>Treino: não gasta dinheiro nem tempo de jogo. Toque em <b>🕹️ Eu dirijo</b> para assumir a máquina. No computador: setas ou WASD, espaço abaixa o implemento, C muda a câmera.</small><div class="ops">${Object.entries(DEMOS).map(([k,d])=>`<button data-a="demo:${k}" class="${demo.tipo===k?'on':''}">${d.n}</button>`).join('')}<button data-a="aerea">🛩️ Voltar</button></div>`;if(pan.innerHTML!==h)pan.innerHTML=h;return}
+ if(cena==='aerea'){const h=painelAereo();if(pan.innerHTML!==h)pan.innerHTML=h;return}if(cena==='sitio'){const y=pan.scrollTop;pan.innerHTML=Sitio.painel();pan.scrollTop=y;return}const l=atualL&&lote(atualL);if(!l){pan.innerHTML='Abra 🗺️ Terras para escolher um lote.';return}
+ const s=S.lotes[l.id],dn=D.find(d=>d.id===l.d).nome;
+ if(!s){pan.innerHTML=`<b>${l.n}</b><small>${dn} · ${l.ha} ha · solo ${SOLOS[l.solo].n} · água: ${l.agua}</small><div class="ops"><button data-a="comprar">Comprar por ${R(l.preco)}</button><button data-a="terras">Ver outros lotes</button></div>`;return}
+ const job=S.jobs.find(j=>j.l===l.id);
+ let h=`<div class="ops"><button data-a="aerea:${l.d}">🛩️ Vista aérea</button></div><b>${l.n}</b><small>${dn} · ${l.ha} ha · ${SOLOS[l.solo].n} · ${l.agua}</small>`;
+ h+=s.cult?`<small>🌱 ${CULT[s.cult].n}${s.praga?' · ⚠️ '+s.praga:''}${s.carencia>0?` · carência ${Math.ceil(s.carencia)} d`:''}</small>${med('Crescimento',s.prog*100,100,Math.round(s.prog*100)+'%')}${med('Saúde',s.saude)}`:`<small>Solo: ${s.solo}${s.pedra?' · com pedras':''}${s.compact?' · compactado':''}</small>`;
+ h+=med('Umidade',s.um)+med('Mato',s.mato);
+ h+=s.analise?med('pH',s.ph,7,s.ph)+med('Nitrogênio',s.N)+med('Fósforo',s.P)+med('Potássio',s.K)+med('Mat. orgânica',s.mo,5,s.mo.toFixed(1)):'';
+ h+=`<p>👉 ${proximo(l,s)}</p>`;
+ if(job){const op=getOp(job);h+=`<p>⏳ ${op.n}: ${Math.round(job.t/job.dur*100)}% ${job.maq?`(${MAQ[job.maq].n}, ${job.own?'própria':'alugada'})`:''}</p>`}
+ else{const b=(k)=>{const op=getOp({op:k}),own=maqPropria(op);return`<button data-op="${k}">${op.n}<small>${R(custo(l,{...op,maq:own||op.maq},!!own))}${op.maq?(own?' · própria':' · aluguel'):''}</small></button>`};
+  h+='<div class="ops">';if(!s.analise)h+=`<button data-a="analise">Análise de solo<small>${R(180)}</small></button>`;
+  if(s.cult&&s.prog>=1)h+=b('colher:'+s.cult);
+  for(const k in OPS)if(OPS[k].pode(s,l))h+=b(k);
+  if(!s.cult&&!s.pedra&&(s.solo==='gradeado'||s.solo==='palhada'))h+=`<button data-a="plantar">🌱 Plantar…</button>`;
+  h+='</div>'}
+ pan.innerHTML=h}
+function abrirMod(h){cx.innerHTML=h+'<p><button data-a="fechar">Fechar</button></p>';mod.style.display='grid'}
+const lin=(img,t,sub,btns)=>`<div class="flin${img?'':' sem'}">${img?`<img src="faz/${img}.webp" alt="">`:''}<div>${t}<small>${sub}</small></div><div>${btns}</div></div>`;
+const telas={
+ terras(){abrirMod(`<h3>Terras à venda</h3><div>${D.map(d=>`<button data-a="dist:${d.id}">${d.id===dist?'● ':''}${d.nome}</button>`).join(' ')}</div>`+LOTES.filter(l=>l.d===dist).map(l=>lin(null,`<b>${l.n}</b> (${l.ha<=6?'pequena':l.ha<=30?'média':'grande'}, ${l.ha} ha)`,`Solo ${SOLOS[l.solo].n} · água: ${l.agua}${l.pedra?' · com pedras':''} · ${S.lotes[l.id]?'é sua':R(l.preco)}`,`<button data-a="ver:${l.id}">Ver</button>`)).join(''))},
+ frota(){loja()},
+ calendario(){const{m}=data();prever();
+  const dias=[0,1,2,3,4].map(i=>{const t=S.prev[i];return`<span>+${i+1} dia<b>${['☀️','🌧️','⛈️'][t]}</b></span>`}).join('');
+  const linhas=Object.values(CULT).map(c=>{const dur=Math.round(c.dias/30),col=new Set([0,1,2,3].map(p=>(p+dur)%12));
+   return`<tr><th>${c.n}</th>`+MESES.map((_,i)=>{const pl=i<4,co=col.has(i);return`<td class="${pl?'pl':''} ${co?'co':''} ${i===m?'hoje':''}">${pl&&co?'P C':pl?'P':co?'C':''}</td>`}).join('')+`<td>${c.dias} d</td></tr>`}).join('');
+  abrirMod(`<h3>Calendário agrícola e previsão</h3><div class="fprev">${dias}</div><div class="frola"><table class="fcal"><tr><th></th>${MESES.map((x,i)=>`<td class="${i===m?'hoje':''}">${x}</td>`).join('')}<td>ciclo</td></tr>${linhas}</table></div><small><b>P</b> plantio na quadra chuvosa (com água no lote, pode em qualquer mês) · <b>C</b> colheita de quem planta de jan a abr.</small>`)},
+ mapa(){const cor=l=>{const s=S.lotes[l.id];return!s?['#39435f','à venda']:!s.cult?['#8a5a34','sua, sem plantio']:[CORES[s.cult],CULT[s.cult].n]};
+  abrirMod('<h3>Mapa das terras</h3>'+D.map(d=>`<div class="fmapa"><b>${d.nome}</b><div>`+LOTES.filter(l=>l.d===d.id).map(l=>{const s=S.lotes[l.id],j=S.jobs.some(j=>j.l===l.id);
+   return`<button data-a="ver:${l.id}" style="background:${cor(l)[0]};flex:${Math.sqrt(l.ha)}" title="${l.n} · ${cor(l)[1]}">${l.ha} ha${j?' 🚜':''}${s?.cult&&s.prog>=1?' ✅':''}</button>`}).join('')+'</div></div>').join('')+
+   '<div class="fleg">'+[['#39435f','à venda'],['#8a5a34','sua, livre'],...Object.entries(CULT).map(([k,c])=>[CORES[k],c.n])].map(([c,n])=>`<span><i style="background:${c}"></i>${n}</span>`).join('')+'</div><small>🚜 serviço em andamento · ✅ pronto para colher</small>')},
+ silo(){abrirMod(`<h3>Silo e mercado</h3><small>Capacidade: ${Object.values(S.silo).reduce((a,b)=>a+b,0).toFixed(0)} de ${S.capSilo} t. Os preços mudam todo mês.</small><p><button data-a="silomais">Ampliar 300 t por R$ 60.000</button></p>`+
+  Object.entries(CULT).map(([k,c])=>lin(c.img[1],c.n,`${R(S.precos[k])}/t (média ${R(c.preco)}) · no silo: ${(S.silo[k]||0).toFixed(1)} t`,S.silo[k]?`<button data-a="venderg:${k}">Vender tudo</button>`:'')).join(''))},
+ banco(){abrirMod(`<h3>Banco</h3><p>Dívida: <b>${R(S.divida)}</b> · juros de 1,2% ao mês.</p><button data-a="emp:100000">Pegar ${R(100000)}</button> <button data-a="pagar">Pagar até ${R(100000)}</button><p><button data-a="zerar">Recomeçar o jogo</button></p>`)},
+ hist(){abrirMod('<h3>Relatórios de safra</h3>'+(S.hist.length?S.hist.map(htmlRel).join(''):'<p>Nenhuma colheita ainda.</p>')+'<h3>Diário</h3>'+S.msg.map(m=>`<small>${m}</small>`).join(''))},
+ ajuda(){abrirMod(`<h3>Como jogar</h3><ol><li>Em <b>Terras</b>, escolha o distrito e compre um lote (comece por um pequeno).</li><li>Faça a <b>análise de solo</b>. Cate pedras, faça calagem, subsole, are e gradeie.</li><li>Plante de preferência de <b>janeiro a abril</b> (quadra chuvosa). No seco, use lote com água.</li><li>Cuide: adubo, irrigação, mato e pragas. Respeite a carência e use EPI.</li><li>Colha, guarde no silo e venda quando o preço subir.</li><li>Depois da colheita há palhada: dá para fazer <b>plantio direto</b>.</li></ol><small>Lotes, preços, prazos e produtividades são simplificados e fictícios. Para uso no campo, consulte um engenheiro agrônomo.</small>`)}};
+const CORES={milho:'#c9a016',feijao:'#4d8b31',arroz:'#3f9d8f',mandioca:'#8a7a3a',melancia:'#2f6f4f',cana:'#6aa84f',caju:'#c0562f',coco:'#3b7a57'};
+const CATS={trat:['Tratores',[]],colh:['Colheitadeiras',['colG','colM','colA','colC','colMd']],solo:['Preparo do solo',['arado','grade','calc','sub','pedra','roca']],plant:['Plantio e tratos',['plant','plantMd','adub','pulv','irrig']],trans:['Transporte e palha',['carreta','caminhao','enfard']],equipe:['Equipe e EPI',[]]};
+let lojaCat='colh',lojaSel=null;
+function loja(){const abas='<div class="fabas">'+Object.entries(CATS).map(([k,c])=>`<button data-a="cat:${k}" class="${k===lojaCat?'on':''}">${c[0]}</button>`).join('')+'</div>';
+ let h=`<h3>Loja de máquinas</h3><small>Saldo: ${R(S.din)}. Sem máquina própria o serviço é alugado; com a própria você paga só o diesel.</small>${abas}`;
+ if(lojaCat==='equipe')return abrirMod(h+lin(null,'Funcionários',`${S.func} contratado(s) · R$ 2.100 por mês cada · ${capacidade()} serviço(s) ao mesmo tempo`,`<button data-a="func:1">Contratar</button> <button data-a="func:-1">Dispensar</button>`)+lin(null,'Kit EPI completo','Obrigatório para aplicar defensivos · R$ 900',S.epi?'✔ comprado':'<button data-a="epi">Comprar</button>'));
+ const trat=lojaCat==='trat',ids=trat?Object.keys(TRATORES):CATS[lojaCat][1];
+ if(!ids.includes(lojaSel))lojaSel=ids[0];
+ const k=lojaSel,m=trat?TRATORES[k]:MAQ[k],meu=trat?S.trat[k]!==undefined:S.frota[k]!==undefined;
+ const fichas=trat?[['Classe',k],['Preço',R(m.preco)]]:[['Preço',R(m.preco)],['Aluguel',m.alug?R(m.alug)+'/ha':'—'],['Trabalho',m.vel?m.vel+' ha/dia':'leva a safra'],['Diesel',m.L+' L/ha'],['Trator',m.trator?'classe '+m.trator+' ou maior':'não precisa']];
+ if(meu&&!trat)fichas.push(['Conservação',Math.round(S.frota[k])+'%']);
+ h+=`<div class="fdest"><img src="faz/m${m.m}.webp" alt=""><div><b>${m.n}</b>${fichas.map(([a,b])=>`<p><span>${a}</span>${b}</p>`).join('')}<div class="ops">`+
+  (trat?(meu?'✔ seu':`<button data-a="trat:${k}">Comprar</button>`):(meu?`<button data-a="consertar:${k}">Revisar ${R(m.preco*(100-S.frota[k])/100*.12)}</button><button data-a="vender:${k}">Vender</button>`:`<button data-a="maq:${k}">Comprar</button>`))+'</div></div></div>';
+ if(k==='colG'||k==='colM'){h+='<h4>Configurar: rodado</h4>'+lin(null,S.esteira[k]?'Esteiras':'Pneus',S.esteira[k]?'Não compactam solo molhado.':'Em solo molhado, compactam a terra na colheita.',
+   S.esteira[k]?'✔ esteiras':meu?`<button data-a="esteira:${k}">Trocar por esteiras ${R(ESTEIRA)}</button>`:'compre a máquina primeiro')}
+ if(k==='colG'||k==='colM'||k==='colA'){h+='<h4>Plataformas de corte (compradas à parte)</h4>'+Object.entries(PLAT).filter(([p])=>(k==='colA')===(p==='arroz')).map(([p,x])=>lin(null,x.n,R(x.preco),S.plat[p]?'✔ sua':`<button data-a="plat:${p}">Comprar</button>`)).join('')}
+ h+='<div class="fgrade">'+ids.map(i=>{const x=trat?TRATORES[i]:MAQ[i];return`<button data-a="sel:${i}" class="${i===k?'on':''}"><img src="faz/m${x.m}.webp" alt=""><small>${x.n}</small></button>`}).join('')+'</div>';
+ abrirMod(h)}
+const htmlRel=r=>`<div class="flin sem"><div><b>${r.c}</b> em ${r.lote} (${r.quando}): ${r.q} t<small>Custo ${R(r.custo)} · ${Object.entries(r.f).map(([k,v])=>`${k} ${Math.round(v*100)}%`).join(' · ')}</small></div><span></span></div>`;
+function relatorio(r){abrirMod('<h3>Colheita concluída</h3>'+htmlRel(r)+'<small>Cada porcentagem abaixo de 100% mostra o que tirou produção.</small>')}
+function hud(){const{m,d,a}=data();el.querySelector('#fdin').textContent=R(S.din);el.querySelector('#fdata').textContent=`${d}/${MESES[m]}/${a} ${CHUVA[m]>.4?'🌧️':'☀️'}`}
+function ver(id){cena='lote';atualL=id;dist=lote(id).d;mod.style.display='none';painel();hud();sujo=true}
+
+el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.s){const r=Sitio.acao(b.dataset.s);salvar();if(mod.style.display!=='grid')painel();else painel();hud();sujo=true;return r}
+ if(b.dataset.op)return iniciar(atualL,b.dataset.op),painel(),hud();
+ const[a,p]=(b.dataset.a||'').split(':'),l=atualL&&lote(atualL);
+ const gasta=v=>{if(S.din<v){toast('Dinheiro insuficiente.');return false}S.din-=v;return true};
+ if(a==='sair'){fechar();return}
+ if(a==='fechar')mod.style.display='none';
+ else if(a.startsWith('vel')){vel=+a[3];el.querySelectorAll('[data-a^=vel]').forEach(x=>x.classList.toggle('on',x===b))}
+ else if(a==='cam'){camera=!camera;b.classList.toggle('on',camera)}
+ else if(a==='som'){querSom=!querSom;b.textContent=querSom?'🔊':'🔇';querSom?musica.play().catch(()=>{}):musica.pause()}
+ else if(a==='demo'){cena='demo';novaDemo(p);pan2={x:0,y:0};zoom=1;mod.style.display='none'}
+ else if(a==='aerea'){cena='aerea';dist=p||dist;pan2={x:0,y:0};zoom=1;mod.style.display='none'}
+ else if(a==='sitio'){cena=cena==='sitio'?'aerea':'sitio';pan2={x:0,y:0};zoom=1;mod.style.display='none'}
+ else if(a==='estoque')Sitio.estoque();else if(a==='missoes')Sitio.missoes();
+ else if(telas[a])telas[a]();
+ else if(a==='dist'){dist=p;telas.terras()}
+ else if(a==='cat'){lojaCat=p;lojaSel=null;loja()}
+ else if(a==='sel'){lojaSel=p;loja();cx.scrollTop=0}
+ else if(a==='plat'){if(gasta(PLAT[p].preco)){S.plat[p]=true;loja()}}
+ else if(a==='esteira'){if(gasta(ESTEIRA)){S.esteira[p]=true;loja()}}
+ else if(a==='ver')ver(p);
+ else if(a==='comprar'){if(gasta(l.preco)){S.lotes[l.id]={id:l.id,...criar(l)};aviso(`Você comprou ${l.n}.`)}}
+ else if(a==='analise'){if(gasta(180)){S.lotes[l.id].analise=true;S.lotes[l.id].custo+=180}}
+ else if(a==='plantar')abrirMod(`<h3>O que plantar em ${l.n}?</h3>`+Object.entries(CULT).map(([k,c])=>{const op=opPlantar(k),own=maqPropria(op);return lin(c.img[1],c.n,`${c.dias} dias · até ${c.t} t/ha · pH ${c.ph} · ${c.agua>55?'muita água':c.agua<40?'resiste à seca':'água média'}`,`<button data-op="plantar:${k}">${R(custo(l,{...op,maq:own||op.maq},!!own))}</button>`)}).join(''));
+ else if(a==='trat'){if(gasta(TRATORES[p].preco)){S.trat[p]=100;loja()}}
+ else if(a==='maq'){if(gasta(MAQ[p].preco)){S.frota[p]=100;telas.frota()}}
+ else if(a==='consertar'){if(gasta(MAQ[p].preco*(100-S.frota[p])/100*.12)){S.frota[p]=100;telas.frota()}}
+ else if(a==='vender'){S.din+=MAQ[p].preco*.6*S.frota[p]/100;delete S.frota[p];delete S.esteira[p];telas.frota()}
+ else if(a==='func'){S.func=Math.max(0,Math.min(8,S.func+ +p));telas.frota()}
+ else if(a==='epi'){if(gasta(900)){S.epi=true;telas.frota()}}
+ else if(a==='silomais'){if(gasta(60000)){S.capSilo+=300;telas.silo()}}
+ else if(a==='venderg'){const v=S.silo[p]*S.precos[p]*(S.frota.caminhao!==undefined?1:.92);S.din+=v;aviso(`Venda de ${CULT[p].n}: ${R(v)}`);delete S.silo[p];telas.silo()}
+ else if(a==='emp'){if(S.divida<500000){S.din+=+p;S.divida+=+p}else toast('Limite de crédito atingido.');telas.banco()}
+ else if(a==='pagar'){const v=Math.min(100000,S.divida,Math.max(0,S.din));S.din-=v;S.divida-=v;telas.banco()}
+ else if(a==='zerar'){if(b.dataset.ok){S=novo();completar();prever();for(const k in CULT)S.precos[k]=CULT[k].preco;atualL=null;mod.style.display='none'}else{b.dataset.ok=1;b.textContent='Toque de novo para apagar tudo';return}}
+ salvar();painel();hud();sujo=true});
+let dedos=new Map(),pinca=0;
+let ini=null;cv.onpointerdown=e=>{ini=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId);dedos.set(e.pointerId,[e.clientX,e.clientY]);pinca=0};
+cv.onpointermove=e=>{const a=dedos.get(e.pointerId);if(!a)return;dedos.set(e.pointerId,[e.clientX,e.clientY]);
+ if(dedos.size===2){const[p,q]=[...dedos.values()],h=Math.hypot(p[0]-q[0],p[1]-q[1]);if(pinca)zoom=lim(zoom*h/pinca,.7,3);pinca=h}else{pan2.x+=(e.clientX-a[0])*devicePixelRatio;pan2.y+=(e.clientY-a[1])*devicePixelRatio}sujo=true};
+cv.onpointerup=cv.onpointercancel=e=>{if((cena==='aerea'||cena==='sitio')&&e.type==='pointerup'&&ini&&Math.hypot(e.clientX-ini[0],e.clientY-ini[1])<8){const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)*devicePixelRatio,y=(e.clientY-r.top)*devicePixelRatio;if(cena==='sitio')Sitio.toque(x,y);else{const t=toqueA.find(([,p])=>noPoligono(x,y,p));if(t)ver(t[0])}}dedos.delete(e.pointerId);pinca=0};
+cv.onwheel=e=>{e.preventDefault();zoom=lim(zoom*Math.exp(-e.deltaY*.0012),.7,3);sujo=true};
+let ultP=0;
+const motores={};let motorAtual=null;
+function somMotor(){const ok=aberto&&querSom&&vel&&mod.style.display!=='grid',j=ok&&(cena==='demo'?{maq:demo.maq}:cena==='lote'&&S.jobs.find(j=>j.l===atualL&&j.maq));
+ const tipo=!j?null:j.maq.startsWith('col')?'colheitadeira':j.maq==='pulv'?'pulverizador':j.maq==='irrig'?'irrigacao':'trator';
+ let a=null;if(tipo){a=motores[tipo];if(!a){a=motores[tipo]=new Audio(`audio/motor-${tipo}.mp3`);a.loop=true;a.volume=.7}}
+ if(motorAtual&&motorAtual!==a)motorAtual.pause();motorAtual=a;if(a&&a.paused&&!a.error)a.play().catch(()=>{});
+ musica.volume=a&&!a.paused?.18:.4}
+function quadro(t){if(!aberto)return;requestAnimationFrame(quadro);const dt=Math.min(.2,(t-antes)/1000||0);antes=t;
+ if(mod.style.display!=='grid'&&vel){const h=colh3d();acum+=dt*vel/(h?.job?Math.max(3,T3[h.op]/h.job.dur):S.jobs.some(j=>j.l===atualL)?3:2);if(acum>=1){acum-=1;passarDia();if(!tocando)painel();hud()}
+  if(S.jobs.length)sujo=true}
+ if(cena==='sitio')sujo=true;
+ somMotor();
+ if(sujo||t-ultP>500){ultP=t;sujo=false;desenhar()}
+ ver3d(dt)}
+function abrir(id){dist=id||dist;aberto=true;el.style.display='block';window.pausarPlaneta?.();if(querSom)musica.play().catch(()=>{});
+ const meu=Object.keys(S.lotes).find(k=>lote(k).d===dist);atualL=meu||LOTES.find(l=>l.d===dist).id;pan2={x:0,y:0};zoom=1;cena='aerea';mod.style.display='none';painel();hud();antes=performance.now();requestAnimationFrame(quadro);}
+function fechar(){aberto=false;Campo3D.mostrar(false);el.classList.remove('fdir');motorAtual?.pause();el.style.display='none';musica.pause();salvar();window.voltarPlaneta?.()}
+Sitio.ligar({S:()=>S,data,aviso,toast,R,lim,med,lin,pronta,abrirMod,painel});
+window.Fazenda={abrir,estado:()=>S,dia:passarDia,ver,iniciar,jobs:()=>S.jobs};
+})();
