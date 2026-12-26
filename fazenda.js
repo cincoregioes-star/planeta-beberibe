@@ -232,6 +232,7 @@ const css=document.createElement('style');css.textContent=`
 #faz .fgar{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
 #faz .fimp{display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center;padding:8px}
 #faz .fimp img{width:100%;height:72px;object-fit:contain}
+#faz .fvol{display:flex;align-items:center;gap:10px;margin:12px 0}#faz .fvol span{min-width:170px}#faz .fvol input{flex:1;min-width:90px}#faz .fvol b{width:44px;text-align:right}
 #faz .fimp.on{outline:2px solid #f0a63a}
 #faz .fimp:disabled{opacity:.45;cursor:default}
 #faz{position:fixed;inset:0;z-index:4;display:none;background:linear-gradient(#8ed0f5,#e9d7a2);color:var(--txt,#eef)}
@@ -269,7 +270,12 @@ document.body.append(el);
 const cv=el.querySelector('canvas'),g=cv.getContext('2d'),pan=el.querySelector('.fpan'),mod=el.querySelector('.fmod'),cx=el.querySelector('.fcx');
 let camera=true,foco=null,cena='lote',atualL=null,dist='sede',vel=1,acum=0,antes=0,aberto=false,sujo=true,zoom=1,pan2={x:0,y:0};
 let tt;function toast(t){const e=el.querySelector('#ftoast');e.textContent=t;e.style.display='block';clearTimeout(tt);tt=setTimeout(()=>e.style.display='none',4200)}
-const musica=new Audio('audio/fazenda.mp3');musica.loop=true;musica.volume=.4;let querSom=true;
+const musica=new Audio('audio/fazenda.mp3');musica.loop=true;let querSom=true;
+const VOL={musica:.4,motor:.7,ambiente:.35};try{Object.assign(VOL,JSON.parse(localStorage.getItem('safra-volumes')||'{}'))}catch(e){}
+musica.volume=VOL.musica;const ambiente=new Audio('audio/mar.mp3');ambiente.loop=true;ambiente.volume=VOL.ambiente;
+function tocarSom(){if(querSom&&aberto){musica.play().catch(()=>{});ambiente.play().catch(()=>{})}else{musica.pause();ambiente.pause()}}
+function painelSom(){const linha=(k,n)=>`<label class="fvol"><span>${n}</span><input type="range" min="0" max="100" value="${Math.round(VOL[k]*100)}" data-vol="${k}"><b>${Math.round(VOL[k]*100)}%</b></label>`;
+ abrirMod(`<h3>Som</h3>${linha('musica','🎵 Música de fundo')}${linha('motor','🚜 Motores')}${linha('ambiente','🌊 Ambiente (mar e vento)')}<p><button data-a="mudo">${querSom?'🔇 Desligar todo o som':'🔊 Ligar o som'}</button></p>`)}
 const nTiles=l=>l.ha<=6?8:l.ha<=30?11:14;
 
 /* campo 3D: arar, plantar e colher no lote aberto, ou a demonstração */
@@ -277,9 +283,17 @@ let demo=null;
 const T3={arar:170,plantar:170,colher:140,rocar:180,enfardar:170},NOME3={arar:'Arando',plantar:'Plantando',colher:'Colhendo',rocar:'Roçando',enfardar:'Recolhendo a palha'};
 const tipo3=j=>j.op==='arar'?'arar':j.op==='roca'?'rocar':j.op==='enfardar'?'enfardar':/^plantar:(milho|feijao|arroz)$/.test(j.op)?'plantar':/^colher:(milho|feijao|arroz)$/.test(j.op)&&/^col[GMA]$/.test(j.maq)?'colher':null;
 const tamanho=ha=>ha<=6?1.35:ha<=30?1.7:2.1;
+/* lote sem serviço em 3D: mostra o talhão como está, com a câmera */
+const PLANTA={milho:[[1.1,420/383,1.1],[2.5,257/420,.72]],feijao:[[.6,282/420,.7],[1.15,317/420,.62]],arroz:[[.6,401/420,.6],[1.2,412/420,.6]],mandioca:[[.9,1,1],[1.6,370/361,1]],melancia:[[.55,420/351,1.3],[.6,420/272,1.3]],cana:[[1.4,420/392,.9],[3,403/420,.9]],caju:[[4,420/323,7]],coco:[[8,321/420,8]]};
+function vista(){const l=lote(atualL),s=S.lotes[l.id]||criar(l);let lavoura=null;
+ if(s.cult&&PLANTA[s.cult]){const P=PLANTA[s.cult],unico=P.length===1,i=unico?0:s.prog<.55?0:1,broto=!unico&&s.prog<.12;
+  lavoura=broto?{img:'p-broto',h:.42,a:1,d:1}:{img:'p-'+s.cult+(unico?'':i+1),h:P[i][0]*(unico?.5+s.prog*.5:1),a:P[i][1],d:P[i][2]}}
+ else if(!s.cult&&s.mato>30&&s.solo!=='palhada')lavoura={img:'p-mato',h:1,a:420/281,d:2.6};
+ const solo='s-'+(s.cult?'plantado':({arado:'arado',gradeado:'gradeado',palhada:'palhada'})[s.solo]||(s.mato>30?'grama':'bruto'));
+ return{vista:true,op:'ver',chave:['ver',l.id,solo,lavoura?.img,Math.round(s.prog*4)].join(),tam:tamanho(l.ha),solo,lavoura,maq:'colG',cultura:'milho',nome:`${l.n} · ${l.ha} ha${S.lotes[l.id]?'':' · à venda'}`}}
 const colh3d=()=>{if(Campo3D.falhou())return null;
  if(cena==='demo')return demo;
- if(cena!=='lote')return null;const j=S.jobs.find(j=>j.l===atualL&&tipo3(j));if(!j)return null;
+ if(cena!=='lote'||!atualL)return null;const j=S.jobs.find(j=>j.l===atualL&&tipo3(j));if(!j)return vista();
  const op=tipo3(j);j.id??=Math.random().toString(36).slice(2);return{chave:j.id,tam:tamanho(lote(j.l).ha),op,maq:j.maq,cultura:!/plantar|colher/.test(op)?'milho':j.op.split(':')[1],dirigir:j.dirigir,job:j}};
 function ver3d(dt){const h=colh3d();if(!h){Campo3D.mostrar(false);el.classList.remove('fdir');return false}
  const man=Campo3D.manual();el.classList.toggle('fdir',man);
@@ -288,8 +302,8 @@ function ver3d(dt){const h=colh3d();if(!h){Campo3D.mostrar(false);el.classList.r
  if(h===demo&&!man&&!parado&&Campo3D.pronto()){const p=demo.prog+dt*vel/(T3[h.op]*demo.tam*1.3);
   if(demo.contrato&&p>=1){pagarContrato(demo);return false}demo.prog=p%1}
  if(h.job&&Campo3D.pronto())delete h.job.dirigir;
- return Campo3D.quadro(cv,{chave:h.chave,dirigir:h.dirigir,op:h.op,cultura:h.cultura,maq:h.maq,prog:h.job?Math.min(.999,(h.job.t+acum)/h.job.dur):h.prog,parado,camera,tam:h.tam,pan:[pan2.x/devicePixelRatio,pan2.y/devicePixelRatio],zoom,area,W,H,dt:parado?0:dt,
-  titulo:(h.contrato?'Contrato · ':h===demo?'Demonstração · ':'')+NOME3[h.op]+(h.op==='arar'?' a terra':h.op==='rocar'?' o mato':h.op==='enfardar'?'':': '+CULT[h.cultura].n),aoAndar:p=>andou(h,p)})}
+ return Campo3D.quadro(cv,{chave:h.chave,dirigir:h.dirigir,solo:h.solo,lavoura:h.lavoura,op:h.op,cultura:h.cultura,maq:h.maq,prog:h.job?Math.min(.999,(h.job.t+acum)/h.job.dur):h.prog,parado,camera,tam:h.tam,pan:[pan2.x/devicePixelRatio,pan2.y/devicePixelRatio],zoom,area,W,H,dt:parado?0:dt,
+  titulo:h.vista?h.nome:(h.contrato?'Contrato · ':h===demo?'Demonstração · ':'')+NOME3[h.op]+(h.op==='arar'?' a terra':h.op==='rocar'?' o mato':h.op==='enfardar'?'':': '+CULT[h.cultura].n),aoAndar:p=>andou(h,p)})}
 /* progresso de quem está dirigindo */
 function andou(h,p){
  if(h.job){const j=h.job;if(!S.jobs.includes(j))return;j.t=p*j.dur;acum=0;
@@ -405,6 +419,8 @@ function relatorio(r){abrirMod('<h3>Colheita concluída</h3>'+htmlRel(r)+'<small
 function hud(){const{m,d,a}=data();el.querySelector('#fdin').textContent=R(S.din);el.querySelector('#fdata').textContent=`${d}/${MESES[m]}/${a} ${CHUVA[m]>.4?'🌧️':'☀️'}`}
 function ver(id){cena='lote';atualL=id;dist=lote(id).d;mod.style.display='none';painel();hud();sujo=true}
 
+el.addEventListener('input',e=>{const k=e.target.dataset.vol;if(!k)return;VOL[k]=e.target.value/100;e.target.nextElementSibling.textContent=e.target.value+'%';
+ try{localStorage.setItem('safra-volumes',JSON.stringify(VOL))}catch(x){}somMotor();tocarSom()});
 el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.s){const r=Sitio.acao(b.dataset.s);salvar();if(mod.style.display!=='grid')painel();else painel();hud();sujo=true;return r}
  if(b.dataset.op){iniciar(atualL,b.dataset.op);const j=S.jobs.find(j=>j.l===atualL&&j.op===b.dataset.op);
@@ -415,7 +431,8 @@ el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  if(a==='fechar')mod.style.display='none';
  else if(a.startsWith('vel')){vel=+a[3];el.querySelectorAll('[data-a^=vel]').forEach(x=>x.classList.toggle('on',x===b))}
  else if(a==='cam'){camera=!camera;b.classList.toggle('on',camera)}
- else if(a==='som'){querSom=!querSom;b.textContent=querSom?'🔊':'🔇';querSom?musica.play().catch(()=>{}):musica.pause()}
+ else if(a==='som'){painelSom();tocarSom()}
+ else if(a==='mudo'){querSom=!querSom;el.querySelector('[data-a="som"]').textContent=querSom?'🔊':'🔇';tocarSom();painelSom()}
  else if(a==='demo'){cena='demo';novaDemo(p);pan2={x:0,y:0};zoom=1;mod.style.display='none'}
  else if(a==='aerea'){cena='aerea';dist=p||dist;pan2={x:0,y:0};zoom=1;mod.style.display='none'}
  else if(a==='sitio'){cena=cena==='sitio'?'aerea':'sitio';pan2={x:0,y:0};zoom=1;mod.style.display='none'}
@@ -457,9 +474,9 @@ let ultP=0;
 const motores={};let motorAtual=null;
 function somMotor(){const ok=aberto&&querSom&&vel&&mod.style.display!=='grid',j=ok&&(cena==='demo'?{maq:demo.maq}:cena==='lote'&&S.jobs.find(j=>j.l===atualL&&j.maq));
  const tipo=!j?null:j.maq.startsWith('col')?'colheitadeira':j.maq==='pulv'?'pulverizador':j.maq==='irrig'?'irrigacao':'trator';
- let a=null;if(tipo){a=motores[tipo];if(!a){a=motores[tipo]=new Audio(`audio/motor-${tipo}.mp3`);a.loop=true;a.volume=.7}}
+ let a=null;if(tipo){a=motores[tipo];if(!a){a=motores[tipo]=new Audio(`audio/motor-${tipo}.mp3`);a.loop=true}a.volume=VOL.motor}
  if(motorAtual&&motorAtual!==a)motorAtual.pause();motorAtual=a;if(a&&a.paused&&!a.error)a.play().catch(()=>{});
- musica.volume=a&&!a.paused?.18:.4}
+ musica.volume=a&&!a.paused?VOL.musica*.45:VOL.musica;ambiente.volume=VOL.ambiente}
 function quadro(t){if(!aberto)return;requestAnimationFrame(quadro);const dt=Math.min(.2,(t-antes)/1000||0);antes=t;
  if(mod.style.display!=='grid'&&vel){const h=colh3d();acum+=dt*vel/(h?.job?Math.max(3,T3[h.op]*h.tam*1.3/h.job.dur):S.jobs.some(j=>j.l===atualL)?3:2);if(acum>=1){acum-=1;passarDia();if(!tocando)painel();hud()}
   if(S.jobs.length)sujo=true}
@@ -467,9 +484,9 @@ function quadro(t){if(!aberto)return;requestAnimationFrame(quadro);const dt=Math
  somMotor();
  if(sujo||t-ultP>500){ultP=t;sujo=false;desenhar()}
  ver3d(dt)}
-function abrir(id){dist=id||dist;aberto=true;el.style.display='block';window.pausarPlaneta?.();if(querSom)musica.play().catch(()=>{});
+function abrir(id){dist=id||dist;aberto=true;el.style.display='block';window.pausarPlaneta?.();tocarSom();
  const meu=Object.keys(S.lotes).find(k=>lote(k).d===dist);atualL=meu||LOTES.find(l=>l.d===dist).id;pan2={x:0,y:0};zoom=1;cena='aerea';mod.style.display='none';painel();hud();antes=performance.now();requestAnimationFrame(quadro);}
-function fechar(){aberto=false;Campo3D.mostrar(false);el.classList.remove('fdir');motorAtual?.pause();el.style.display='none';musica.pause();salvar();window.voltarPlaneta?.()}
+function fechar(){aberto=false;Campo3D.mostrar(false);el.classList.remove('fdir');motorAtual?.pause();el.style.display='none';musica.pause();ambiente.pause();salvar();window.voltarPlaneta?.()}
 Sitio.ligar({S:()=>S,data,aviso,toast,R,lim,med,lin,pronta,abrirMod,painel});
 window.Fazenda={abrir,estado:()=>S,dia:passarDia,ver,iniciar,jobs:()=>S.jobs};
 })();
