@@ -148,12 +148,12 @@ function colher(l,s,k){const c=CULT[k],f=fatores(s,c);let q=c.t*l.ha;for(const v
 
 /* ---------- contratos com os vizinhos ---------- */
 const VIZ=['Seu Raimundo','Dona Francisca','Seu Zé Airton','Dona Socorro','Seu Chagas','Dona Neide','Seu Valdemar','Dona Lúcia'];
-const TIPOS=[['arar','arado','milho',520,190],['plantar','plant','milho',430,120],['plantar','plant','feijao',430,120],['colher','colG','milho',900,330],['colher','colM','feijao',850,300],['colher','colA','arroz',950,340]];
+const TIPOS=[['arar','arado','milho',520,190],['plantar','plant','milho',430,120],['plantar','plant','feijao',430,120],['colher','colG','milho',900,330],['colher','colM','feijao',850,300],['colher','colA','arroz',950,340],['rocar','roca','milho',260,80],['enfardar','enfard','milho',300,90]];
 function ofertas(){const mes=Math.floor(S.dia/30);if(S.contr?.mes===mes)return S.contr.lista;
  const lista=[0,1,2,3].map(i=>{const[op,maq,cultura,paga,gasto]=TIPOS[Math.floor(Math.random()*TIPOS.length)],ha=Math.round(rnd(3,40));
   return{id:mes+'-'+i,quem:VIZ[Math.floor(Math.random()*VIZ.length)],local:D[Math.floor(Math.random()*D.length)].nome,op,maq,cultura,ha,paga:Math.round(ha*paga*rnd(.9,1.15)/10)*10,gasto:ha*gasto}});
  S.contr={mes,lista};return lista}
-const nomeServico=c=>(c.op==='arar'?'Arar':c.op==='plantar'?'Plantar '+CULT[c.cultura].n:'Colher '+CULT[c.cultura].n);
+const nomeServico=c=>(c.op==='arar'?'Arar':c.op==='rocar'?'Roçar o mato':c.op==='enfardar'?'Recolher a palha':c.op==='plantar'?'Plantar '+CULT[c.cultura].n:'Colher '+CULT[c.cultura].n);
 function pagarContrato(h){S.din+=h.paga;aviso(`Contrato entregue a ${h.quem}: recebeu ${R(h.paga)}.`);salvar();demo=null;cena='aerea';painel();hud();sujo=true;telas.contratos()}
 
 /* ---------- um dia ---------- */
@@ -248,13 +248,13 @@ const nTiles=l=>l.ha<=6?8:l.ha<=30?11:14;
 
 /* campo 3D: arar, plantar e colher no lote aberto, ou a demonstração */
 let demo=null;
-const T3={arar:170,plantar:170,colher:140},NOME3={arar:'Arando',plantar:'Plantando',colher:'Colhendo'};
-const tipo3=j=>j.op==='arar'?'arar':/^plantar:(milho|feijao|arroz)$/.test(j.op)?'plantar':/^colher:(milho|feijao|arroz)$/.test(j.op)&&/^col[GMA]$/.test(j.maq)?'colher':null;
+const T3={arar:170,plantar:170,colher:140,rocar:180,enfardar:170},NOME3={arar:'Arando',plantar:'Plantando',colher:'Colhendo',rocar:'Roçando',enfardar:'Recolhendo a palha'};
+const tipo3=j=>j.op==='arar'?'arar':j.op==='roca'?'rocar':j.op==='enfardar'?'enfardar':/^plantar:(milho|feijao|arroz)$/.test(j.op)?'plantar':/^colher:(milho|feijao|arroz)$/.test(j.op)&&/^col[GMA]$/.test(j.maq)?'colher':null;
 const tamanho=ha=>ha<=6?1.35:ha<=30?1.7:2.1;
 const colh3d=()=>{if(Campo3D.falhou())return null;
  if(cena==='demo')return demo;
  if(cena!=='lote')return null;const j=S.jobs.find(j=>j.l===atualL&&tipo3(j));if(!j)return null;
- const op=tipo3(j);j.id??=Math.random().toString(36).slice(2);return{chave:j.id,tam:tamanho(lote(j.l).ha),op,maq:j.maq,cultura:op==='arar'?'milho':j.op.split(':')[1],job:j}};
+ const op=tipo3(j);j.id??=Math.random().toString(36).slice(2);return{chave:j.id,tam:tamanho(lote(j.l).ha),op,maq:j.maq,cultura:!/plantar|colher/.test(op)?'milho':j.op.split(':')[1],job:j}};
 function ver3d(dt){const h=colh3d();if(!h){Campo3D.mostrar(false);el.classList.remove('fdir');return false}
  const man=Campo3D.manual();el.classList.toggle('fdir',man);
  const cel=cv.clientWidth<=700,topo=el.querySelector('.fbar').offsetHeight,W=cv.clientWidth,H=cv.clientHeight,
@@ -262,7 +262,7 @@ function ver3d(dt){const h=colh3d();if(!h){Campo3D.mostrar(false);el.classList.r
  if(h===demo&&!man&&!parado&&Campo3D.pronto()){const p=demo.prog+dt*vel/(T3[h.op]*demo.tam*1.3);
   if(demo.contrato&&p>=1){pagarContrato(demo);return false}demo.prog=p%1}
  return Campo3D.quadro(cv,{chave:h.chave,op:h.op,cultura:h.cultura,maq:h.maq,prog:h.job?Math.min(.999,(h.job.t+acum)/h.job.dur):h.prog,parado,camera,tam:h.tam,pan:[pan2.x/devicePixelRatio,pan2.y/devicePixelRatio],zoom,area,W,H,dt:parado?0:dt,
-  titulo:(h.contrato?'Contrato · ':h===demo?'Demonstração · ':'')+NOME3[h.op]+(h.op==='arar'?' a terra':': '+CULT[h.cultura].n),aoAndar:p=>andou(h,p)})}
+  titulo:(h.contrato?'Contrato · ':h===demo?'Demonstração · ':'')+NOME3[h.op]+(h.op==='arar'?' a terra':h.op==='rocar'?' o mato':h.op==='enfardar'?'':': '+CULT[h.cultura].n),aoAndar:p=>andou(h,p)})}
 /* progresso de quem está dirigindo */
 function andou(h,p){
  if(h.job){const j=h.job;if(!S.jobs.includes(j))return;j.t=p*j.dur;acum=0;
@@ -315,9 +315,10 @@ function proximo(l,s){if(!s.analise)return'Faça a análise de solo.';if(s.cult)
  if(s.pedra)return'Cate as pedras.';if(s.ph<5.5)return'Corrija a acidez com calagem.';if(s.compact)return'Subsole para descompactar.';if(s.solo==='bruto')return s.mato>30?'Roce ou are o terreno.':'Are ou gradeie.';if(s.solo==='arado')return'Passe a grade.';return'Escolha a cultura e plante.'}
 let tocando=false;pan.addEventListener('pointerdown',()=>tocando=true);addEventListener('pointerup',()=>setTimeout(()=>tocando=false,50));
 function painelAereo(){const d=D.find(d=>d.id===dist),meus=LOTES.filter(l=>l.d===dist&&S.lotes[l.id]).length;
- return`<b>Fazenda de ${d.nome}</b><small>Vista aérea · ${meus} lote(s) seu(s). Toque em um talhão para entrar.</small><div class="ops">${D.map(x=>`<button data-a="aerea:${x.id}" class="${x.id===dist?'on':''}">${x.nome}</button>`).join('')}</div><div class="ops"><button data-a="demo:arar">🎬 Campo 3D: arar, plantar e colher</button></div>`}
+ return`<b>Fazenda de ${d.nome}</b><small>Vista aérea · ${meus} lote(s) seu(s). Toque em um talhão para entrar.</small><div class="ops">${D.map(x=>`<button data-a="aerea:${x.id}" class="${x.id===dist?'on':''}">${x.nome}</button>`).join('')}</div><div class="ops"><button data-a="demo:arar">🎬 Campo 3D: treinar na máquina</button></div>`}
 const DEMOS={arar:{op:'arar',maq:'arado',cultura:'milho',n:'🟫 Arar'},plantar:{op:'plantar',maq:'plant',cultura:'milho',n:'🌱 Plantar'},
- colG:{op:'colher',maq:'colG',cultura:'milho',n:'🟩 Colher milho'},colM:{op:'colher',maq:'colM',cultura:'feijao',n:'🟥 Colher feijão'},colA:{op:'colher',maq:'colA',cultura:'arroz',n:'🟧 Colher arroz'}};
+ colG:{op:'colher',maq:'colG',cultura:'milho',n:'🟩 Colher milho'},colM:{op:'colher',maq:'colM',cultura:'feijao',n:'🟥 Colher feijão'},colA:{op:'colher',maq:'colA',cultura:'arroz',n:'🟧 Colher arroz'},
+ rocar:{op:'rocar',maq:'roca',cultura:'milho',n:'🌿 Roçar'},enfardar:{op:'enfardar',maq:'enfard',cultura:'milho',n:'🟨 Palha'}};
 let nDemo=0;const novaDemo=k=>demo={...DEMOS[k],tam:1.7,tipo:k,chave:'demo'+(++nDemo),prog:.02};
 function painel(){if(cena==='demo'&&demo.contrato){const h=`<b>Contrato de ${demo.quem}</b><small>${nomeServico(demo)} · ${demo.ha} ha em ${demo.local} · paga ${R(demo.paga)}</small><div class="ops"><button data-a="aerea">Desistir (perde o diesel)</button></div>`;if(pan.innerHTML!==h)pan.innerHTML=h;return}
  if(cena==='demo'){const h=`<b>Campo em 3D</b><small>Treino: não gasta dinheiro nem tempo de jogo. Toque em <b>🕹️ Eu dirijo</b> para assumir a máquina. No computador: setas ou WASD, espaço abaixa o implemento, C muda a câmera.</small><div class="ops">${Object.entries(DEMOS).map(([k,d])=>`<button data-a="demo:${k}" class="${demo.tipo===k?'on':''}">${d.n}</button>`).join('')}<button data-a="aerea">🛩️ Voltar</button></div>`;if(pan.innerHTML!==h)pan.innerHTML=h;return}
