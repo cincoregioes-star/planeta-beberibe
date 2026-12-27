@@ -8,5 +8,6 @@ Autor: Prof. Carlos Tavares.
 Sirva a pasta por um servidor web (GitHub Pages ou `python3 -m http.server`) e abra `index.html`.
 
 ## Créditos
-- Modelos 3D das máquinas: [grab3d.com](https://grab3d.com), licença CC0.
+- Modelos 3D de máquinas, veículos, trem e prédios: [grab3d.com](https://grab3d.com), licença CC0.
+- Casas, moinho e árvores: KayKit (Kay Lousberg), licença CC0.
 - Three.js e GLTFLoader (licença MIT).
