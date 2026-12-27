@@ -78,9 +78,9 @@ function fita(pts,larg,y,mat,rep){const pos=[],uv=[],idx=[];let s=0;
  mat.side=T.DoubleSide;const m=new T.Mesh(g,mat);cena.add(m);return m}
 const espelhar=t=>{t.wrapS=t.wrapT=T.MirroredRepeatWrapping;return t};
 const plano=(map,cor)=>new T.MeshBasicMaterial({map,color:cor||0xffffff});
-function fixar(nome,x,z,rumo,escala,dy=0){E(nome).then(m=>{if(!m)return;const c=m.clone(true);c.scale.setScalar(escala);c.position.set(x,dy,z);c.rotation.y=rumo;cena.add(c)})}
+function fixar(nome,x,z,rumo,escala,dy=0){E(nome).then(m=>{if(!m)return;const c=m.clone(true);c.scale.setScalar(escala);solidoDe(c,x,z,rumo);c.position.set(x,dy,z);c.rotation.y=rumo;cena.add(c)})}
 const mapasSprite={};
-function arvore(arq,x,z,h,asp){const m=mapasSprite[arq]||(mapasSprite[arq]=new T.SpriteMaterial({map:tex('faz/'+arq),alphaTest:.4}));const s=new T.Sprite(m);s.center.set(.5,0);s.scale.set(h*asp,h,1);s.position.set(x,0,z);cena.add(s)}
+function arvore(arq,x,z,h,asp){const m=mapasSprite[arq]||(mapasSprite[arq]=new T.SpriteMaterial({map:tex('faz/'+arq),alphaTest:.4}));const s=new T.Sprite(m);s.center.set(.5,0);s.scale.set(h*asp,h,1);s.position.set(x,0,z);cena.add(s);solidos.push(caixa(x,z,0,.6,.6))}
 function rotulo(txt,x,y,z,larg,cor){const c=document.createElement('canvas');c.width=512;c.height=96;const g=c.getContext('2d');g.fillStyle=cor||'#0d1630e6';g.fillRect(0,0,512,96);g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';
  let f=48;do{g.font=`bold ${f}px system-ui,sans-serif`;f-=2}while(g.measureText(txt).width>490&&f>18);g.fillText(txt,256,50);
  const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;const s=new T.Sprite(new T.SpriteMaterial({map:t}));s.scale.set(larg,larg*96/512,1);s.position.set(x,y,z);cena.add(s)}
@@ -108,26 +108,28 @@ function montar(){
  /* vilas, fazendas e placas */
  const casas=['casa-a','casa-b','casa-a','casa-b','mercado','taverna'];
  for(const d of DISTRITOS){const f=fazendas[d.id];
-  C('celeiro').then(m=>{if(!m)return;const c=m.clone(true);c.scale.setScalar(.95);c.position.set(f.q[0],0,f.q[1]);c.rotation.y=f.rumo;cena.add(c)});
+  C('celeiro').then(m=>{if(!m)return;const c=m.clone(true);c.scale.setScalar(.95);solidoDe(c,f.q[0],f.q[1],f.rumo);c.position.set(f.q[0],0,f.q[1]);c.rotation.y=f.rumo;cena.add(c)});
   rotulo('Fazenda de '+d.nome,f.q[0],15,f.q[1],24,d.cor);
   const grandes=[['igreja',.42],['sobrado',.85],['casario',.75],['mercearia',.7],['posto',.9]];
-  f.casas.forEach(v=>{solidos.push([...v.q,v.i<5?6.5:3.8]);if(v.i<5){const[n,e]=grandes[v.i];fixar(n,v.q[0],v.q[1],v.rumo,e)}else{const n=casas[v.i%casas.length];fixar(n,v.q[0],v.q[1],v.rumo,v.i%casas.length>3?6:9)}})}
+  f.casas.forEach(v=>{if(v.i<5){const[n,e]=grandes[v.i];fixar(n,v.q[0],v.q[1],v.rumo,e)}else{const n=casas[v.i%casas.length];fixar(n,v.q[0],v.q[1],v.rumo,v.i%casas.length>3?6:9)}})}
  /* cabanas na praia e cata-ventos no litoral */
  costaP.forEach(([x,z],i)=>{const livre=longeDe([x,z+30],ruas,14)&&longeDe([x,z+30],[trilhoP],14)&&longeDe([x,z+30],[pontos.map(p=>p.q)],14);
   if(livre&&i%5===2)fixar('praia',x,z+22,PI,1.3);
-  if(x>300&&i%4===0&&longeDe([x,z+55],ruas,20)&&longeDe([x,z+55],[trilhoP],20))E('eolica').then(m=>{if(!m)return;const c=m.clone(true);c.scale.setScalar(2);c.position.set(x,0,z+55);c.rotation.y=PI*.75;c.traverse(o=>{if(/rotor/.test(o.name)&&!o.isMesh||/rotor$/.test(o.name))rotores.push(o)});cena.add(c)})});
+  if(x>300&&i%4===0&&longeDe([x,z+55],ruas,20)&&longeDe([x,z+55],[trilhoP],20))E('eolica').then(m=>{if(!m)return;const c=m.clone(true);c.scale.setScalar(2);c.position.set(x,0,z+55);c.rotation.y=PI*.75;c.traverse(o=>{if(/rotor/.test(o.name)&&!o.isMesh||/rotor$/.test(o.name))rotores.push(o)});cena.add(c);solidos.push(caixa(x,z+55,0,2,2))})});
  /* plataforma da estação */
  {const u=estacaoS/trilhoL,v=trilhoC.getPointAt(u),t=trilhoC.getTangentAt(u),h=Math.atan2(t.x,t.z);
-  for(const k of[-1,0,1])E('estacao').then(m=>{if(!m)return;const c=m.clone(true);c.position.set(v.x+t.x*12*k+t.z*5,0,v.z+t.z*12*k-t.x*5);c.rotation.y=h;cena.add(c)});
+  for(const k of[-1,0,1])E('estacao').then(m=>{if(!m)return;const c=m.clone(true);const px=v.x+t.x*12*k+t.z*5,pz=v.z+t.z*12*k-t.x*5;solidoDe(c,px,pz,h);c.position.set(px,0,pz);c.rotation.y=h;cena.add(c)});
   rotulo('Estação Itapeim',v.x+t.z*7,10,v.z-t.x*7,18)}
  /* cancelas nos cruzamentos */
  for(const c of cruzamentos){c.cancelas=[];for(const l of[1,-1]){const hx=Math.sin(c.rumo)*l,hz=Math.cos(c.rumo)*l;
    E('cancela').then(m=>{if(!m)return;const g=m.clone(true);
     const piv=[c.p[0]-hx*7-hz*5.8,c.p[1]-hz*7+hx*5.8],braco=[hz,-hx];g.rotation.y=Math.atan2(-braco[1],braco[0]);
-    g.position.set(piv[0]+braco[0]*2.97,0,piv[1]+braco[1]*2.97);g.traverse(o=>{if(/_boom$/.test(o.name))c.cancelas.push(o)});cena.add(g)})}}
+    g.position.set(piv[0]+braco[0]*2.97,0,piv[1]+braco[1]*2.97);g.traverse(o=>{if(/_boom$/.test(o.name))c.cancelas.push(o)});cena.add(g);
+    solidos.push(caixa(piv[0],piv[1],0,.5,.5));(c.bracos||(c.bracos=[])).push(caixa(piv[0]+braco[0]*3.2,piv[1]+braco[1]*3.2,Math.atan2(braco[0],braco[1]),3.2,.25))})}}
  for(const p of pontos){const[x,z]=p.q;const foto=new T.Mesh(new T.PlaneGeometry(12,6.75),new T.MeshBasicMaterial({map:tex((op.fotos||{})[p.id]||'img/'+p.id+'.jpg'),side:T.DoubleSide}));
   foto.position.set(x,6,z);foto.rotation.y=p.rumo;cena.add(foto);
   for(const l of[-5,5]){const h=new T.Mesh(new T.CylinderGeometry(.22,.22,2.8,8),new T.MeshLambertMaterial({color:0x6b4a2c}));h.position.set(x+Math.cos(p.rumo)*l,1.4,z-Math.sin(p.rumo)*l);cena.add(h)}
+  solidos.push(caixa(x,z,p.rumo,.5,6.2));
   rotulo(p.nome,x,11,z,13)}
  /* coqueiros e cajueiros pela paisagem */
  let s=7;const r=()=>(s=(s*16807)%2147483647)/2147483647;
@@ -135,6 +137,19 @@ function montar(){
  ruas.forEach(rua=>rua.forEach((p,i)=>{if(i%3)return;for(const l of[1,-1]){const a=rua[Math.max(0,i-1)],b=rua[Math.min(rua.length-1,i+1)],h=Math.atan2(b[0]-a[0],b[1]-a[1]),af=13+r()*55,q=[p[0]+Math.cos(h)*af*l,p[1]-Math.sin(h)*af*l];
    if(noMar(...q)||!longeDe(q,ruas,RUA)||!longeDe(q,[trilhoP],8)||!longeDe(q,[ocupado],11))continue;const c=r()<.6;arvore(c?'p-coco.webp':'p-caju.webp',q[0],q[1],c?9+r()*4:5+r()*2,c?.77:1.31)}}));
  montarMoveis();pronta=true}
+
+/* ---------- batida: tudo é sólido, como no jogo original (sem amassar) ---------- */
+const caixa=(x,z,h,hl,hw)=>({x,z,h,hl,hw});
+/* quanto uma caixa entrou na outra (0 = não encostou) */
+function entrou(a,b){const dx=b.x-a.x,dz=b.z-a.z;if(Math.abs(dx)>a.hl+a.hw+b.hl+b.hw||Math.abs(dz)>a.hl+a.hw+b.hl+b.hw)return 0;let m=1e9;
+ for(const h of[a.h,a.h+PI/2,b.h,b.h+PI/2]){const ex=Math.sin(h),ez=Math.cos(h),raio=c=>c.hl*Math.abs(Math.sin(c.h)*ex+Math.cos(c.h)*ez)+c.hw*Math.abs(Math.cos(c.h)*ex-Math.sin(c.h)*ez),
+   o=raio(a)+raio(b)-Math.abs(dx*ex+dz*ez);if(o<=0)return 0;m=Math.min(m,o)}return m}
+const caixaDe=(v,x,z,h)=>{const d=v.dim;return caixa(x+Math.cos(h)*d.cx+Math.sin(h)*d.cz,z-Math.sin(h)*d.cx+Math.cos(h)*d.cz,h,d.hl,d.hw)};
+/* só impede o movimento que aumenta o encosto: dá sempre para sair de ré */
+const bate=(antes,depois,caixas)=>caixas.find(c=>{const d=entrou(depois,c);return d>.001&&d>entrou(antes,c)+.001});
+const vagoes=()=>trem.ativo?trem.carros.filter(c=>c.g.visible).map(c=>caixa(c.g.position.x,c.g.position.z,c.g.rotation.y,c.c/2,1.8)):[];
+function solidoDe(obj,x,z,h){const b=new T.Box3().setFromObject(obj),tam=b.getSize(new T.Vector3()),c=b.getCenter(new T.Vector3());
+ solidos.push(caixa(x+Math.cos(h)*c.x+Math.sin(h)*c.z,z-Math.sin(h)*c.x+Math.cos(h)*c.z,h,tam.z/2*.92,tam.x/2*.92))}
 
 /* ---------- veículos ---------- */
 const FROTA={1:0xc22a1e,2:0x2e8b2e,3:0x1f55c4};
@@ -154,15 +169,16 @@ for(const[k,n,wb]of[['sedan','Sedã',2.8],['compacto','Carro compacto',2.3],['va
 for(const[k,h,f]of[['sedan',1.8,.4],['compacto',1.75,.3],['van',2.2,1.5],['kombi',2.25,1.4],['buggy',1.75,0],['caminhao',3.2,1.9]])TIPOS[k].olho=[h,f];
 function veiculo(tipo,cor){const t=TIPOS[tipo],g=new T.Group(),sombra=new T.Mesh(new T.CircleGeometry(1,20),new T.MeshBasicMaterial({color:0,transparent:true,opacity:.22,depthWrite:false}));
  sombra.rotation.x=-PI/2;sombra.scale.set(1.6,3,1);sombra.position.y=.12;g.add(sombra);cena.add(g);
- const v={g,t,tipo,rodas:[],vidro:null};
+ const v={g,t,tipo,rodas:[],vidro:null,dim:{hl:2.6,hw:1.1,cx:0,cz:0}};
  t.dar().then(base=>{if(!base)return;const m=base.clone(true);if(t.cor)pintar(m,FROTA[t.cor]);m.scale.setScalar(t.esc||1);m.position.x=t.dx||0;m.position.y=.08;
   if(cor!==undefined)m.traverse(o=>{if(o.isMesh&&!/wheel|window|glass/.test(o.name)){o.material=o.material.clone();o.material.color=new T.Color(cor)}});
+  {const b=new T.Box3().setFromObject(m),tam=b.getSize(new T.Vector3()),c=b.getCenter(new T.Vector3());v.dim={hl:tam.z/2*.95,hw:tam.x/2*.92,cx:c.x,cz:c.z}}
   m.traverse(o=>{if(/wheel_/.test(o.name)){o.rotation.order='YXZ';v.rodas.push(o)}if(/windows|cab_glass/.test(o.name))v.vidro=o});g.add(m)});
  return v}
 const girar=(v,ds)=>v.rodas.forEach(o=>o.rotation.x+=ds/.6);
 
 /* ---------- jogador, trânsito, trem ---------- */
-const rotores=[],solidos=[];let pool=null;
+const rotores=[],solidos=[];let pool=null,preso=0;
 let eu=null,pos=[0,0],rumo=0,vel=0,leme=0,camera=0,olhar=null,auto=true,rota=null,iRota=0,destino=null,farol,transito=[],trem=null,espera=6,navio,aviso='',avisoT=0,perto1=null;
 const tecla={};
 try{camera=+localStorage.getItem('safra-cam')===1?1:0}catch(e){}
@@ -199,22 +215,37 @@ const dizer=t=>{aviso=t;avisoT=performance.now()};
 function andar(dt){
  const t=eu.t,naRua=nos.some(n=>Math.abs(n.p[0]-pos[0])<9&&Math.abs(n.p[1]-pos[1])<9);let ds=0;
  if(auto&&rota){
-  const trava=bloqueado(pos[0],pos[1],rumo,null),alvo=trava?0:t.max;vel+=lim(alvo-vel,-dt*30,dt*6);ds=vel*dt;
-  const o={rota,i:iRota,x:pos[0],z:pos[1],h:rumo};const vai=seguir(o,ds);leme=lim(dif(o.h,rumo)*6,-.6,.6);pos=[o.x,o.z];rumo=o.h;iRota=o.i;
-  if(trava==='trem')dizer('Aguardando o trem passar');if(!vai)chegar()}
+  let trava=bloqueado(pos[0],pos[1],rumo,null);vel+=lim((trava?0:t.max)-vel,-dt*30,dt*6);ds=vel*dt;
+  const o={rota,i:iRota,x:pos[0],z:pos[1],h:rumo};const vai=seguir(o,ds);
+  if(bate(caixaDe(eu,pos[0],pos[1],rumo),caixaDe(eu,o.x,o.z,o.h),[...transito.filter(c=>Math.cos(c.h-o.h)>-.6).map(c=>caixaDe(c.v,c.x,c.z,c.h)),...vagoes()])){trava=trava||'carro';vel=0;ds=0}
+  else{leme=lim(dif(o.h,rumo)*6,-.6,.6);pos=[o.x,o.z];rumo=o.h;iRota=o.i;if(!vai)chegar()}
+  /* trânsito parado um esperando o outro: o carro da frente segue para outro lugar */
+  if(trava==='trem'||vel>4)preso=0;else preso+=dt;if(preso>6){preso=0;tirarDaFrente()}
+  if(trava==='trem')dizer('Aguardando o trem passar')}
  else if(!auto){
   const max=naRua?t.max:t.fora;
   if(tecla.acel)vel+=dt*7;else if(tecla.re)vel-=dt*(vel>0?16:4);else vel*=Math.max(0,1-dt*.9);
   vel=lim(vel,-5,vel>max?Math.max(max,vel-dt*14):max);if(Math.abs(vel)<.05&&!tecla.acel&&!tecla.re)vel=0;
   leme+=(((tecla.esq?1:0)-(tecla.dir?1:0))*(Math.abs(vel)>14?.3:.6)-leme)*Math.min(1,dt*5);
-  ds=vel*dt;rumo+=ds*Math.tan(leme)/t.wb;
-  const x=lim(pos[0]+Math.sin(rumo)*ds,-1150,1150),z=lim(pos[1]+Math.cos(rumo)*ds,-1350,1350);
-  if(noMar(x,z)){vel=0;dizer('Aí é o mar!')}else if(solidos.some(([a,b,r])=>{const d=Math.hypot(x-a,z-b);return d<r&&d<Math.hypot(pos[0]-a,pos[1]-b)})){vel=0}else pos=[x,z]}
+  ds=vel*dt;const h=rumo+ds*Math.tan(leme)/t.wb;
+  const x=lim(pos[0]+Math.sin(h)*ds,-1150,1150),z=lim(pos[1]+Math.cos(h)*ds,-1350,1350);
+  if(noMar(x,z)){vel=0;ds=0;dizer('Aí é o mar!')}
+  else if(ds&&bate(caixaDe(eu,pos[0],pos[1],rumo),caixaDe(eu,x,z,h),obstaculos(x,z))){if(Math.abs(vel)>2)dizer('Bateu! Dê ré e desvie.');vel=-vel*.18;ds=0}
+  else{pos=[x,z];rumo=h}}
  else vel=0;
  eu.g.position.set(pos[0],0,pos[1]);eu.g.rotation.y=rumo;girar(eu,ds)}
+function obstaculos(x,z){const l=[];for(const c of solidos)if(Math.abs(c.x-x)<40&&Math.abs(c.z-z)<40)l.push(c);
+ for(const o of transito)if(Math.abs(o.x-x)<30&&Math.abs(o.z-z)<30)l.push(caixaDe(o.v,o.x,o.z,o.h));
+ for(const c of cruzamentos)if(c.cancelas&&c.cancelas[0]&&c.cancelas[0].rotation.z<.4)l.push(...c.bracos||[]);
+ return l.concat(vagoes())}
+function tirarDaFrente(){let m=null,d=26;for(const o of transito){const q=Math.hypot(o.x-pos[0],o.z-pos[1]);if(q<d){d=q;m=o}}if(!m)return;
+ let a=m.no;for(let t=0;t<20&&dist2(nos[a].p,pos)<400;t++)a=Math.floor(m.rand()*nos.length);m.no=a;m.x=nos[a].p[0];m.z=nos[a].p[1];m.parado=0;novaRota(m)}
 function outros(dt){
  for(const o of transito){const trava=bloqueado(o.x,o.z,o.h,o);o.parado=trava?o.parado+dt:0;
-  if(!trava||o.parado>7&&trava!=='trem'){if(!seguir(o,o.vel*dt)){novaRota(o)}girar(o.v,o.vel*dt)}
+  if(!trava||o.parado>7&&trava!=='trem'){const antes={x:o.x,z:o.z,h:o.h,i:o.i},vai=seguir(o,o.vel*dt);
+   /* nunca empurra nem atravessa quem está dirigindo */
+   if(Math.cos(o.h-rumo)>-.6&&bate(caixaDe(o.v,antes.x,antes.z,antes.h),caixaDe(o.v,o.x,o.z,o.h),[caixaDe(eu,pos[0],pos[1],rumo)]))Object.assign(o,antes);
+   else{if(!vai)novaRota(o);girar(o.v,o.vel*dt)}}
   o.v.g.position.set(o.x,0,o.z);o.v.g.rotation.y=o.h;o.v.g.visible=Math.abs(o.x-pos[0])<560&&Math.abs(o.z-pos[1])<560}
  if(!trem.ativo){espera-=dt;if(espera<=0){trem.ativo=true;trem.s=0}}
  else{const meio=trem.s-trem.total/2;
@@ -229,7 +260,7 @@ function outros(dt){
  for(const c of trem.carros){const s=trem.s-c.atras,v=trem.ativo&&s>0&&s<trilhoL;c.g.visible=v;if(!v)continue;
   const u=s/trilhoL,p=trilhoC.getPointAt(u),tg=trilhoC.getTangentAt(u);c.g.position.copy(p);c.g.rotation.y=Math.atan2(tg.x,tg.z);
   const dx=pos[0]-p.x,dz=pos[1]-p.z,f=dx*tg.x+dz*tg.z,l=dx*tg.z-dz*tg.x;
-  if(Math.abs(f)<c.c/2+2&&Math.abs(l)<3.4&&!(auto&&rota)){const s2=l<0?-1:1;pos=[pos[0]+tg.z*(3.5*s2-l),pos[1]-tg.x*(3.5*s2-l)];vel=0;dizer('Cuidado com o trem!')}}
+  if(Math.abs(f)<c.c/2+2&&Math.abs(l)<2.5&&!(auto&&rota)){const s2=l<0?-1:1;pos=[pos[0]+tg.z*(3.5*s2-l),pos[1]-tg.x*(3.5*s2-l)];vel=0;dizer('Cuidado com o trem!')}}
  const u=(performance.now()/1000*4)%1600-800;navio.position.set(u,0,(()=>{let m=1e9;for(const p of costaP)if(Math.abs(p[0]-u)<80)m=Math.min(m,p[1]);return m<1e9?m-190:-900})());navio.rotation.y=PI/2}
 
 /* ---------- interface ---------- */
@@ -297,7 +328,7 @@ function quadro(agora){if(!aberta)return;requestAnimationFrame(quadro);const dt=
  andar(dt);outros(dt);
  const t=eu.t,[x,z]=pos,fx=Math.sin(rumo),fz=Math.cos(rumo);
  if(camera===1){const[h,f]=t.olho;if(eu.vidro)eu.vidro.visible=false;cam.position.set(x+fx*f,h,z+fz*f);cam.lookAt(x+fx*(f+20),h-1.6,z+fz*(f+20))}
- else{if(eu.vidro)eu.vidro.visible=true;olhar=olhar===null?rumo:olhar+dif(rumo,olhar)*Math.min(1,dt*3.5);let d=t.cam,alt=d*.42;for(let k=0;k<8&&solidos.some(([a,b,r])=>Math.hypot(x-Math.sin(olhar)*d-a,z-Math.cos(olhar)*d-b)<r+2.5);k++){d*=.82;alt+=1.6} /* não deixa a câmera entrar numa casa */
+ else{if(eu.vidro)eu.vidro.visible=true;olhar=olhar===null?rumo:olhar+dif(rumo,olhar)*Math.min(1,dt*3.5);let d=t.cam,alt=d*.42;for(let k=0;k<8&&solidos.some(c=>entrou(caixa(x-Math.sin(olhar)*d,z-Math.cos(olhar)*d,0,1.5,1.5),c)>0);k++){d*=.82;alt+=1.6} /* não deixa a câmera entrar numa casa */
   cam.position.set(x-Math.sin(olhar)*d,alt,z-Math.cos(olhar)*d);cam.lookAt(x+fx*5,1.5,z+fz*5)}
  cabine.style.display=camera===1&&t.cabine?'block':'none';volante.style.display=camera===1?'block':'none';volante.style.transform=`rotate(${-leme*150}deg)`;
  ren.render(cena,cam);
@@ -321,5 +352,5 @@ function abrir(o){op=o;if(!el)interface_();
  vel=0;leme=0;rota=null;destino=null;farol.visible=false;olhar=null;auto=false;perto1=null;cartao.style.display='none';cartaoPreso=false;painelFechar();
  aberta=true;antes=performance.now();requestAnimationFrame(quadro);acao('destinos');return true}
 function fechar(lote){aberta=false;el.style.display='none';for(const k in tecla)tecla[k]=0;op.aoSair(lote)}
-return{abrir,ativa:()=>aberta,estado:()=>({estacao:(()=>{const v=trilhoC.getPointAt(estacaoS/trilhoL),t=trilhoC.getTangentAt(estacaoS/trilhoL);return{p:[v.x,v.z],h:Math.atan2(t.x,t.z)}})(),pos,rumo,vel,auto,rota,destino,trem,transito,pontos,fazendas,cruzamentos,nos,eu,set(o){if(o.pos)pos=o.pos;if(o.rumo!==undefined){rumo=o.rumo;olhar=null}if(o.cartao)cartaoPreso=true;if(o.espera!==undefined)espera=o.espera}})};
+return{abrir,ativa:()=>aberta,estado:()=>({estacao:(()=>{const v=trilhoC.getPointAt(estacaoS/trilhoL),t=trilhoC.getTangentAt(estacaoS/trilhoL);return{p:[v.x,v.z],h:Math.atan2(t.x,t.z)}})(),pos,rumo,vel,auto,rota,destino,trem,transito,pontos,fazendas,cruzamentos,nos,eu,set(o){if(o.pos)pos=o.pos;if(o.rumo!==undefined){rumo=o.rumo;olhar=null}if(o.cartao)cartaoPreso=true;if(o.vel!==undefined)vel=o.vel;if(o.espera!==undefined)espera=o.espera}})};
 })();

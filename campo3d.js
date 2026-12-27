@@ -243,10 +243,15 @@ function estradas(){const trecho=(x,z,comp,deitado,y)=>{const t=tl.load('faz/asf
 function trajeto(){const c=S.c,z=zRua()+2,x=xAcesso()+2,P=[[posto()[0],z],[xAcesso()-3,z],[x,z-6],[x,c.P[0][1]+2],[xAcesso()-4,c.P[0][1]-3],[c.P[0][0],c.P[0][1]]];
  let s=0;const Q=P.map((p,i)=>{if(i)s+=Math.hypot(p[0]-P[i-1][0],p[1]-P[i-1][1]);return[p[0],p[1],s]});
  return{Q,total:s,s:0,ponto(d){let i=1;while(i<Q.length-1&&Q[i][2]<d)i++;const a=Q[i-1],b=Q[i],f=lim((d-a[2])/(b[2]-a[2]||1),0,1);return[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f]}}}
+/* batida na fazenda: celeiro, silos, árvores e a carreta são sólidos */
+let solidos=[];
+function encosto(x,z,h,wb){let t=0;const lista=S.fase!=='silo'&&S.apoio?[...solidos,[S.apoio.g.position.x,S.apoio.g.position.z,1.4]]:solidos;
+ for(const f of[0,wb]){const px=x+Math.sin(h)*f,pz=z+Math.cos(h)*f;for(const[a,b,r]of lista)t+=Math.max(0,r+1.2-Math.hypot(px-a,pz-b))}return t}
 function cenario(){if(fundo&&kFundo===K)return;if(fundo)cena.remove(fundo);kFundo=K;fundo=new T.Group();cena.add(fundo);
  chaoFn(900,900,'s-grama.jpg',112,112,-.08,0,fundo);chaoFn(W+14,L+28,'s-bruto.jpg',W/4,L/5,-.04,0xd8c0a0,fundo);
  estradas();
- const n=Math.round(30*K);for(let i=0;i<n;i++){const a=i/n*PI*2,d=i*37%17,coco=i%3,ax=Math.cos(a)*(W/2+34+d),az=Math.sin(a)*(L/2+36+d);if(naRua(ax,az)||Math.abs(az-zRua())<9)continue;fixo(coco?'p-coco.webp':'p-caju.webp',Math.cos(a)*(W/2+34+d),Math.sin(a)*(L/2+36+d),coco?7:9,coco?1.31:.77,true)}
+ solidos=[[-W/2-15,L/2+28,6.5],[W/2+4.5,L/2+27,3],[W/2+11,L/2+29.5,3],[W/2+17.5,L/2+27,3]];
+ const n=Math.round(30*K);for(let i=0;i<n;i++){const a=i/n*PI*2,d=i*37%17,coco=i%3,ax=Math.cos(a)*(W/2+34+d),az=Math.sin(a)*(L/2+36+d);if(naRua(ax,az)||Math.abs(az-zRua())<9)continue;solidos.push([ax,az,.7]);fixo(coco?'p-coco.webp':'p-caju.webp',Math.cos(a)*(W/2+34+d),Math.sin(a)*(L/2+36+d),coco?7:9,coco?1.31:.77,true)}
  /* celeiro e silos: imagem plana só até o modelo 3D chegar */
  predios={g:fundo,itens:[['CELEIRO','galpao.webp',-W/2-15,L/2+28,20,.52,[[0,0]],1.25],['SILO','silos.webp',W/2+11,L/2+28,17,.76,[[-6.5,-1],[0,1.5],[6.5,-1]],1.15]]};
  for(const it of predios.itens){const[n,arq,x,z,larg,asp]=it;fixo(arq,x,z,larg,asp);it.push(fundo.children[fundo.children.length-1])}
@@ -290,7 +295,9 @@ function dirigir(dt){
   const lx=-W/2+lw*(S.linha+.5),dir=Math.cos(S.rumo)>=0?1:-1,base=dir>0?0:PI;
   if(!alvo&&Math.abs(S.z)<L/2+2&&Math.abs(dif(base,S.rumo))<.7&&Math.abs(S.x-lx)<lw*.6){S.travado=true;alvo=lim(dif(base-lim((S.x-lx)*.22,-.5,.5)*dir,S.rumo)*1.8,-.62,.62)}}
  S.leme+=(alvo-S.leme)*Math.min(1,dt*5);
- const ds=S.v*dt;S.rumo+=ds*Math.tan(S.leme)/v.wb;S.x=lim(S.x+Math.sin(S.rumo)*ds,-W/2-75,W/2+75);S.z=lim(S.z+Math.cos(S.rumo)*ds,-L/2-32,L/2+42);
+ let ds=S.v*dt;const h=S.rumo+ds*Math.tan(S.leme)/v.wb,x=lim(S.x+Math.sin(h)*ds,-W/2-75,W/2+75),z=lim(S.z+Math.cos(h)*ds,-L/2-32,L/2+42);
+ if(ds&&encosto(x,z,h,v.wb)>encosto(S.x,S.z,S.rumo,v.wb)+.001){if(Math.abs(S.v)>1.2){S.aviso='Bateu! Dê ré e desvie.';S.avisoT=performance.now()}S.v=-S.v*.18;S.cruz=false;ds=0}
+ else{S.x=x;S.z=z;S.rumo=h}
  combust=Math.max(0,combust-Math.abs(ds)/4500-dt/900);
  v.g.position.set(S.x,0,S.z);v.g.rotation.y=S.rumo;girar(v,ds,S.leme);return ds}
 
