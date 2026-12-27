@@ -11,7 +11,9 @@ const ESTRADAS=[
  [DP.sede,[408,226],DP.sucatinga,[540,360],DP.paripueira,DP.parajuru],
  [DP.sede,[352,292],DP.itapeim,[336,500],DP.serra,[396,668],DP.forquilha],
  [DP.itapeim,[470,388],[545,408],DP.paripueira],
- [DP.sucatinga,[428,352],DP.itapeim]];
+ [DP.sucatinga,[428,352],DP.itapeim],
+ /* fecha o anel: antes a pista morria na Forquilha e no Parajuru */
+ [DP.forquilha,[590,640],[668,545],DP.parajuru]];
 const TRILHO=[[190,250],[300,338],[420,452],[520,520],[640,545],[800,600]];
 const COSTA=[[230,20],[300,112],[420,168],[520,238],[600,320],[680,378],[760,425],[860,470]];
 const RIOS=[[[190,330],[258,230],[322,162],[352,112]],[[240,560],[380,455],[505,500],[640,505],[735,448],[775,412]]];

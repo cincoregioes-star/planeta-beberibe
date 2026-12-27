@@ -252,10 +252,10 @@ function acessos(Q,P,e){const im=pronta2('faz/asfalto.jpg');if(!im)return;const 
  const trecho=(a,b)=>{const[x1,y1]=P(a),[x2,y2]=P(b),comp=Math.hypot(x2-x1,y2-y1);g.save();g.translate(x1,y1);g.rotate(Math.atan2(y2-y1,x2-x1)-Math.PI/2);g.beginPath();g.rect(-lg/2,0,lg,comp);g.clip();for(let y=0;y<comp;y+=lg)g.drawImage(im,-lg/2,y,lg,lg+1);g.restore()};
  /* meio do corredor entre a fileira de cima e a de baixo */
  const meio=i=>[(Q[i][6]+Q[i][4]+Q[i+3][0]+Q[i+3][2])/4,(Q[i][5]+Q[i][7]+Q[i+3][1]+Q[i+3][3])/4],m=[0,1,2].map(meio);
- const esq=[(Q[0][6]+Q[3][0])/2-45,m[0][1]],dir=[(Q[2][4]+Q[5][2])/2+45,m[2][1]],pts=[esq,...m,dir];
+ const esq=[(Q[0][6]+Q[3][0])/2-45,m[0][1]],dir=[(Q[2][4]+Q[5][2])/2+45,m[2][1]],pts=[[-1400,m[0][1]],esq,...m,dir,[2100,m[2][1]]];
  for(let i=1;i<pts.length;i++)trecho(pts[i-1],pts[i]);
  for(let i=0;i<3;i++){trecho(m[i],[(Q[i][4]+Q[i][6])/2,(Q[i][5]+Q[i][7])/2-3]);trecho(m[i],[(Q[i+3][0]+Q[i+3][2])/2,(Q[i+3][1]+Q[i+3][3])/2+3])}
- const x=(Q[3][2]+Q[4][0])/2;trecho([x,(m[0][1]+m[1][1])/2],[(Q[3][4]+Q[4][6])/2,384])}
+ const x=(Q[3][2]+Q[4][0])/2;trecho([x,(m[0][1]+m[1][1])/2],[(Q[3][4]+Q[4][6])/2,1200])}
 const IMGX={};const pronta2=u=>{let i=IMGX[u];if(!i){i=IMGX[u]=new Image();i.src=u;i.onload=()=>sujo=true}return i.complete&&i.naturalWidth?i:null};
 const noPoligono=(x,y,p)=>{let d=false;for(let i=0,j=p.length-1;i<p.length;j=i++)if((p[i][1]>y)!==(p[j][1]>y)&&x<(p[j][0]-p[i][0])*(y-p[i][1])/(p[j][1]-p[i][1])+p[i][0])d=!d;return d};
 

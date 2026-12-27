@@ -34,7 +34,7 @@ let combust=1,vistos=new Set();
 const TANQUE_L=300,RUA=8;
 /* estrada de mão dupla: a principal passa na frente do talhão e o acesso sobe pela lateral direita */
 const zRua=()=>L/2+17,xAcesso=()=>W/2+12,posto=()=>[-W/2-15,L/2+19];
-const naRua=(x,z)=>Math.abs(z-zRua())<RUA/2+1||Math.abs(x-xAcesso())<RUA/2+1&&z<zRua()&&z>-L/2-13;
+const naRua=(x,z)=>Math.abs(z-zRua())<RUA/2+1||Math.abs(x-xAcesso())<RUA/2+1&&z<zRua();
 const tl=new T.TextureLoader(),texs={},imgs={};
 const tex=arq=>{if(!texs[arq]){const t=texs[arq]=tl.load('faz/'+arq);t.encoding=T.sRGBEncoding;t.anisotropy=8}return texs[arq]};
 const img=n=>{if(!imgs[n]){const i=imgs[n]=new Image();i.src='faz/'+n+'.jpg'}return imgs[n]};
@@ -240,8 +240,9 @@ function erguer(){if(!predios)return;for(const it of predios.itens){const[n,,x,z
 /* asfalto de mão dupla (imagem vista de cima, a pista no sentido vertical) */
 function estradas(){const trecho=(x,z,comp,deitado,y)=>{const t=tl.load('faz/asfalto.jpg',()=>m.visible=true);t.encoding=T.sRGBEncoding;t.anisotropy=8;t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(1,comp/RUA);
   const m=new T.Mesh(new T.PlaneGeometry(RUA,comp),new T.MeshBasicMaterial({map:t}));m.rotation.x=-PI/2;if(deitado)m.rotation.z=PI/2;m.position.set(x,y,z);m.visible=false;fundo.add(m)};
- trecho(0,zRua(),W+220,true,.012);
- const de=-L/2-12,ate=zRua()-RUA/2;trecho(xAcesso(),(de+ate)/2,ate-de,false,.016);
+ /* nenhuma pista acaba no campo: as duas seguem até sumir no horizonte */
+ trecho(0,zRua(),1600,true,.012);
+ const de=-800,ate=zRua()-RUA/2;trecho(xAcesso(),(de+ate)/2,ate-de,false,.016);
  trecho(posto()[0],zRua()+RUA/2+3,6,false,.008)}
 /* o ajudante sai do pátio e vai pela estrada até a entrada do talhão, na mão direita */
 function trajeto(){const c=S.c,z=zRua()+2,x=xAcesso()+2,P=[[posto()[0],z],[xAcesso()-3,z],[x,z-6],[x,c.P[0][1]+2],[xAcesso()-4,c.P[0][1]-3],[c.P[0][0],c.P[0][1]]];
@@ -323,7 +324,7 @@ function guias(){const ligar=S.manual&&S.gps&&S.fase==='campo';
 /* mapa pequeno: o talhão pintado, a estrada e a máquina */
 function mapa(x,z,rumo){const g=mini.getContext('2d'),R=Math.max(W,L)/2+28,e=120/(2*R),X=v=>(v+R)*e;
  g.fillStyle='#4d7a35';g.fillRect(0,0,120,120);g.drawImage(S.k.canvas,X(-W/2),X(-L/2),W*e,L*e);
- g.fillStyle='#55585e';g.fillRect(0,X(zRua()-RUA/2),120,RUA*e);g.fillRect(X(xAcesso()-RUA/2),X(-L/2-12),RUA*e,(L+29)*e);
+ g.fillStyle='#55585e';g.fillRect(0,X(zRua()-RUA/2),120,RUA*e);g.fillRect(X(xAcesso()-RUA/2),0,RUA*e,X(zRua()));
  const[px,pz]=posto();g.font='11px sans-serif';g.fillText('⛽',X(px)-6,X(pz)+10);
  g.save();g.translate(X(x),X(z));g.rotate(-rumo);g.fillStyle='#fff';g.strokeStyle='#000';g.beginPath();g.moveTo(0,7);g.lineTo(5,-5);g.lineTo(-5,-5);g.closePath();g.fill();g.stroke();g.restore()}
 
