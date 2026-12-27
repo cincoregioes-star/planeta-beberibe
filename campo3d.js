@@ -269,6 +269,10 @@ function iniciar(antes){
  graos=new T.Points(g,new T.PointsMaterial({map:tex('s-palhada.jpg'),color:0xffcc33,size:.3}));graos.frustumCulled=false;graos.visible=false;cena.add(graos);
  montarPainel(cv);
 }
+/* o que está se ouvindo no campo: veículo, força, ré e implemento */
+function ouvir(){if(!cv||cv.style.display==='none'||!S||!S.pronto||S.op==='ver')return null;
+ const colher=S.op==='colher',v=Math.abs(S.v),tipo=S.fase==='silo'&&colher?'trator2':colher?'colheitadeira':S.op==='rocar'?'rocadeira':'trator2';
+ return{tipo,manual:S.manual,forca:S.manual?v/12+(tecla.acel||tecla.re?.25:0):S.chega?.8:.5,re:S.manual&&S.v<-.2,impl:S.fase==='campo'&&!S.chega&&S.baixo&&(S.manual?!!S.ligado&&v>.3:true)}}
 function mostrar(v){if(cv){cv.style.display=v?'block':'none';lv.style.display=v?'block':'none'}if(!v&&S){S.manual=false;S.retomar=true;S.sA=null;S.ang=null}}
 const dif=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b)),lim=(v,a,b)=>Math.max(a,Math.min(b,v));
 function jorro(de,para,t,y0=3.3,y1=1.6,arco=.5){const p=graos.geometry.attributes.position;for(let i=0;i<p.count;i++){const f=(i/p.count*3+t*1.4)%1,r=Math.sin(i*12.9)*.16;
@@ -285,18 +289,19 @@ function dirigir(dt){
  const colher=S.op==='colher',levando=S.fase==='silo',v=levando&&colher?S.apoio:S.veic;
  let max=S.fase==='campo'&&S.baixo&&!naRua(S.x,S.z)?(colher?4.2:5):naRua(S.x,S.z)?14:9;if(combust<=0)max=1.5;
  const ac=tecla.acel?1:0,fr=tecla.re?1:0;
+ if(fr&&S.v>6&&!S.jaFreou)Som.toca('freio',.7);S.jaFreou=fr&&S.v>0;
  if(fr)S.cruz=false;
  if(ac)S.v+=dt*3.2;else if(fr)S.v-=dt*(S.v>0?7:2.5);else if(S.cruz){const alvoV=Math.min(S.vCruz/3.6,max);S.v+=lim(alvoV-S.v,-dt*4,dt*3.2)}else S.v*=Math.max(0,1-dt*1.6);
  S.v=lim(S.v,-3,S.v>max?Math.max(max,S.v-dt*8):max);if(Math.abs(S.v)<.04&&!ac&&!fr&&!S.cruz)S.v=0;
- let alvo=((tecla.esq?1:0)-(tecla.dir?1:0))*.62;
+ const volta=(tecla.esq?1:0)-(tecla.dir?1:0);let alvo=volta*.52/(1+Math.abs(S.v)/9);
  /* GPS: trava na faixa mais próxima; qualquer toque no volante solta */
  S.travado=false;
  if(S.gps&&S.fase==='campo'){const n=S.c.nf,lw=S.c.lw;S.linha=lim(Math.floor((S.x+W/2)/lw),0,n-1);
   const lx=-W/2+lw*(S.linha+.5),dir=Math.cos(S.rumo)>=0?1:-1,base=dir>0?0:PI;
   if(!alvo&&Math.abs(S.z)<L/2+2&&Math.abs(dif(base,S.rumo))<.7&&Math.abs(S.x-lx)<lw*.6){S.travado=true;alvo=lim(dif(base-lim((S.x-lx)*.22,-.5,.5)*dir,S.rumo)*1.8,-.62,.62)}}
- S.leme+=(alvo-S.leme)*Math.min(1,dt*5);
+ S.leme+=(alvo-S.leme)*Math.min(1,dt*(volta?1.9:4.5));
  let ds=S.v*dt;const h=S.rumo+ds*Math.tan(S.leme)/v.wb,x=lim(S.x+Math.sin(h)*ds,-W/2-75,W/2+75),z=lim(S.z+Math.cos(h)*ds,-L/2-32,L/2+42);
- if(ds&&encosto(x,z,h,v.wb)>encosto(S.x,S.z,S.rumo,v.wb)+.001){if(Math.abs(S.v)>1.2){S.aviso='Bateu! Dê ré e desvie.';S.avisoT=performance.now()}S.v=-S.v*.18;S.cruz=false;ds=0}
+ if(ds&&encosto(x,z,h,v.wb)>encosto(S.x,S.z,S.rumo,v.wb)+.001){if(Math.abs(S.v)>1.2){S.aviso='Bateu! Dê ré e desvie.';S.avisoT=performance.now();Som.toca(Math.abs(S.v)>6?'batida':'batidinha')}S.v=-S.v*.18;S.cruz=false;ds=0}
  else{S.x=x;S.z=z;S.rumo=h}
  combust=Math.max(0,combust-Math.abs(ds)/4500-dt/900);
  v.g.position.set(S.x,0,S.z);v.g.rotation.y=S.rumo;girar(v,ds,S.leme);return ds}
@@ -333,7 +338,7 @@ function quadro(antes,o){
  let ds=0,ativo=S.veic,sH;
  if(S.retomar){S.retomar=false;S.sA=null}
  aoAbastecer=o.aoAbastecer;
- if(S.novo){S.novo=false;if(S.op!=='ver'&&!S.manual&&o.prog<.03)S.chega=trajeto()}
+ if(S.novo){S.novo=false;if(S.imp&&S.op!=='ver')Som.toca('engate');if(S.op!=='ver'&&!S.manual&&o.prog<.03)S.chega=trajeto()}
  if(S.op==='ver'){}
  else if(S.chega){const t=S.chega,g=S.veic.g;t.s=Math.min(t.total,t.s+dt*15);const[x,z]=t.ponto(t.s),[xf,zf]=t.ponto(t.s+4),[xa,za]=t.ponto(t.s-1.5),rumo=Math.atan2(xf-xa,zf-za);
   ds=dt*15;S.x=x;S.z=z;g.position.set(x,0,z);g.rotation.y=S.rumo=S.rumo&&t.s>3?S.rumo+dif(rumo,S.rumo)*.2:rumo;girar(S.veic,ds,0);S.fase='campo';
@@ -460,5 +465,5 @@ if(S.op==='rocar'&&S.fase==='campo'&&liga&&(!S.manual||Math.abs(ds)>.001)){const
  if(S.op==='img'){virar(S.veic);if(S.veic.jato){jato(S.veic,performance.now()/1000);S.veic.jato.visible&&=S.fase==='campo'&&S.baixo}}
  ren.render(cena,cam);return true;
 }
-return{quadro,mostrar,falhou:()=>erro,manual:()=>!!S?.manual&&cv?.style.display!=='none',chegando:()=>!!S?.chega&&cv?.style.display!=='none',pronto:()=>!!S?.pronto,estado:()=>S};
+return{quadro,mostrar,falhou:()=>erro,manual:()=>!!S?.manual&&cv?.style.display!=='none',chegando:()=>!!S?.chega&&cv?.style.display!=='none',pronto:()=>!!S?.pronto,estado:()=>S,ouvir};
 })();

@@ -295,11 +295,11 @@ const cv=el.querySelector('canvas'),g=cv.getContext('2d'),pan=el.querySelector('
 let camera=true,foco=null,cena='lote',atualL=null,dist='sede',vel=1,acum=0,antes=0,aberto=false,sujo=true,zoom=1,pan2={x:0,y:0};
 let tt;function toast(t){const e=el.querySelector('#ftoast');e.textContent=t;e.style.display='block';clearTimeout(tt);tt=setTimeout(()=>e.style.display='none',4200)}
 const musica=new Audio('audio/fazenda.mp3');musica.loop=true;let querSom=true;
-const VOL={musica:.4,motor:.7};try{Object.assign(VOL,JSON.parse(localStorage.getItem('safra-volumes')||'{}'))}catch(e){}
+const VOL={musica:.4,motor:.7,efeitos:.8};try{Object.assign(VOL,JSON.parse(localStorage.getItem('safra-volumes')||'{}'))}catch(e){}
 musica.volume=VOL.musica;
-function tocarSom(){if(querSom&&aberto){musica.play().catch(()=>{})}else musica.pause()}
+function tocarSom(){Som.mudo=!querSom;if(querSom&&aberto){musica.play().catch(()=>{})}else musica.pause()}
 function painelSom(){const linha=(k,n)=>`<label class="fvol"><span>${n}</span><input type="range" min="0" max="100" value="${Math.round(VOL[k]*100)}" data-vol="${k}"><b>${Math.round(VOL[k]*100)}%</b></label>`;
- abrirMod(`<h3>Som</h3>${linha('musica','🎵 Música de fundo')}${linha('motor','🚜 Motores')}<p><button data-a="mudo">${querSom?'🔇 Desligar todo o som':'🔊 Ligar o som'}</button></p>`)}
+ abrirMod(`<h3>Som</h3>${linha('musica','🎵 Música de fundo')}${linha('motor','🚜 Motores')}${linha('efeitos','🔔 Cliques e efeitos')}<p><button data-a="mudo">${querSom?'🔇 Desligar todo o som':'🔊 Ligar o som'}</button></p>`)}
 const nTiles=l=>l.ha<=6?8:l.ha<=30?11:14;
 
 /* campo 3D: arar, plantar e colher no lote aberto, ou a demonstração */
@@ -443,6 +443,9 @@ const telas={
 const CORES={milho:'#c9a016',feijao:'#4d8b31',arroz:'#3f9d8f',mandioca:'#8a7a3a',melancia:'#2f6f4f',cana:'#6aa84f',caju:'#c0562f',coco:'#3b7a57',eucalipto:'#5b8c7e'};
 const CATS={trat:['Tratores',[]],colh:['Colheitadeiras',['colG','colM','colA','colC','colMd','colF']],solo:['Preparo do solo',['arado','grade','calc','sub','pedra','roca','rolo','tritur']],plant:['Plantio e tratos',['plant','plantMd','adub','pulv','capin','irrig']],trans:['Transporte e palha',['carreta','caminhao','toreiro','enfard']],equipe:['Equipe e EPI',[]]};
 let lojaCat='colh',lojaSel=null;
+/* quais compras saem rodando do pátio da concessionária */
+const tipoRua=k=>/^col[GMA]$/.test(k)?'colheitadeira':k==='roca'?'rocadeira':'';
+function retirar(tipo,nome){abrirMod(`<h3>Compra feita: ${nome}</h3><p>O veículo está no pátio da concessionária. Quer retirar agora e dirigir até a sua terra?</p><p><button data-a="patio:${tipo}">🅿️ Ir ao pátio retirar</button> <button data-a="cat:${lojaCat}">Deixar para depois</button></p>`)}
 function loja(){const abas='<div class="fabas">'+Object.entries(CATS).map(([k,c])=>`<button data-a="cat:${k}" class="${k===lojaCat?'on':''}">${c[0]}</button>`).join('')+'</div>';
  let h=`<h3>Loja de máquinas</h3><small>Saldo: ${R(S.din)}. Sem máquina própria o serviço é alugado; com a própria você paga só o diesel.</small>${abas}`;
  if(lojaCat==='equipe')return abrirMod(h+lin(null,'Funcionários',`${S.func} contratado(s) · R$ 2.100 por mês cada · ${capacidade()} serviço(s) ao mesmo tempo`,`<button data-a="func:1">Contratar</button> <button data-a="func:-1">Dispensar</button>`)+lin(null,'Kit EPI completo','Obrigatório para aplicar defensivos · R$ 900',S.epi?'✔ comprado':'<button data-a="epi">Comprar</button>'));
@@ -452,7 +455,7 @@ function loja(){const abas='<div class="fabas">'+Object.entries(CATS).map(([k,c]
  const fichas=trat?[['Classe',k],['Preço',R(m.preco)]]:[['Preço',R(m.preco)],['Aluguel',m.alug?R(m.alug)+'/ha':'—'],['Trabalho',m.vel?m.vel+' ha/dia':'leva a safra'],['Diesel',m.L+' L/ha'],['Trator',m.trator?'classe '+m.trator+' ou maior':'não precisa']];
  if(meu&&!trat)fichas.push(['Conservação',Math.round(S.frota[k])+'%']);
  h+=`<div class="fdest"><img src="faz/m${m.m}.webp" alt=""><div><b>${m.n}</b>${fichas.map(([a,b])=>`<p><span>${a}</span>${b}</p>`).join('')}<div class="ops">`+
-  (trat?(meu?`✔ seu <button data-a="vtrat:${k}">Vender ${R(m.preco*.6)}</button>`:`<button data-a="trat:${k}">Comprar</button>`):(meu?`<button data-a="consertar:${k}">Revisar ${R(m.preco*(100-S.frota[k])/100*.12)}</button><button data-a="vender:${k}">Vender</button>`:`<button data-a="maq:${k}">Comprar</button>`))+'</div></div></div>';
+  (meu&&(trat||tipoRua(k))?`<button data-a="patio:${trat?'trator'+k:tipoRua(k)}">🅿️ Retirar no pátio e dirigir</button>`:'')+(trat?(meu?`✔ seu <button data-a="vtrat:${k}">Vender ${R(m.preco*.6)}</button>`:`<button data-a="trat:${k}">Comprar</button>`):(meu?`<button data-a="consertar:${k}">Revisar ${R(m.preco*(100-S.frota[k])/100*.12)}</button><button data-a="vender:${k}">Vender</button>`:`<button data-a="maq:${k}">Comprar</button>`))+'</div></div></div>';
  if(k==='colG'||k==='colM'){h+='<h4>Configurar: rodado</h4>'+lin(null,S.esteira[k]?'Esteiras':'Pneus',S.esteira[k]?'Não compactam solo molhado.':'Em solo molhado, compactam a terra na colheita.',
    S.esteira[k]?'✔ esteiras':meu?`<button data-a="esteira:${k}">Trocar por esteiras ${R(ESTEIRA)}</button>`:'compre a máquina primeiro')}
  if(k==='colG'||k==='colM'||k==='colA'){h+='<h4>Plataformas de corte (compradas à parte)</h4>'+Object.entries(PLAT).filter(([p])=>(k==='colA')===(p==='arroz')).map(([p,x])=>lin(null,x.n,R(x.preco),S.plat[p]?'✔ sua':`<button data-a="plat:${p}">Comprar</button>`)).join('')}
@@ -462,11 +465,11 @@ const htmlRel=r=>`<div class="flin sem"><div><b>${r.c}</b> em ${r.lote} (${r.qua
 function relatorio(r){abrirMod('<h3>Colheita concluída</h3>'+htmlRel(r)+'<small>Cada porcentagem abaixo de 100% mostra o que tirou produção.</small>')}
 function hud(){const{m,d,a}=data();el.querySelector('#fdin').textContent=R(S.din);el.querySelector('#fdata').textContent=`${d}/${MESES[m]}/${a} ${['☀️','🌧️','⛈️'][S.chove||0]}`}
 /* dirigir entre os distritos com o que foi comprado */
-function estrada(){mod.style.display='none';Campo3D.mostrar(false);el.classList.remove('fdir');motorAtual?.pause();
- const ok=typeof Estrada!=="undefined"&&Estrada.abrir({distrito:dist,
+function estrada(patio){mod.style.display='none';Campo3D.mostrar(false);el.classList.remove('fdir');Som.parar_tudo();
+ const ok=typeof Estrada!=="undefined"&&Estrada.abrir({distrito:dist,patio,
   lotes:()=>LOTES.filter(l=>S.lotes[l.id]).map(l=>({id:l.id,n:l.n,ha:l.ha,d:l.d})),
   veiculos:()=>[...Object.keys(S.trat).map(k=>'trator'+k),...(['colG','colM','colA'].some(k=>S.frota[k]!==undefined)?['colheitadeira']:[]),...(S.frota.roca!==undefined?['rocadeira']:[])],
-  aoSair:id=>{antes=performance.now();if(id&&S.lotes[id])ver(id);else{painel();hud();sujo=true}}});
+  aoSair:(id,tipo)=>{antes=performance.now();if(/^trator\d/.test(tipo||''))tratorSel=tipo.slice(6);if(id&&S.lotes[id])ver(id);else{painel();hud();sujo=true}}});
  if(!ok)toast('Este aparelho não conseguiu abrir o modo estrada em 3D.')}
 function ver(id){cena='lote';atualL=id;dist=lote(id).d;mod.style.display='none';painel();hud();sujo=true}
 
@@ -512,8 +515,9 @@ el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(!n||n.v!==1||!n.lotes||!Number.isFinite(n.din))return toast('Esse texto não é uma cópia do jogo.');
   if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Toque de novo para carregar';return}
   S=n;completar();prever();for(const k in CULT)S.precos[k]??=CULT[k].preco;atualL=null;cena='aerea';mod.style.display='none';toast('Jogo carregado.')}
- else if(a==='trat'){if(gasta(TRATORES[p].preco)){S.trat[p]=100;loja()}}
- else if(a==='maq'){if(gasta(MAQ[p].preco)){S.frota[p]=100;telas.frota()}}
+ else if(a==='trat'){if(gasta(TRATORES[p].preco)){S.trat[p]=100;Som.toca('comprar');retirar('trator'+p,TRATORES[p].n)}}
+ else if(a==='maq'){if(gasta(MAQ[p].preco)){S.frota[p]=100;Som.toca('comprar');const t=tipoRua(p);if(t)retirar(t,MAQ[p].n);else telas.frota()}}
+ else if(a==='patio'){if(/^trator/.test(p))tratorSel=p.slice(6);estrada(p)}
  else if(a==='consertar'){if(gasta(MAQ[p].preco*(100-S.frota[p])/100*.12)){S.frota[p]=100;telas.frota()}}
  else if(a==='vender'){S.din+=MAQ[p].preco*.6*S.frota[p]/100;delete S.frota[p];delete S.esteira[p];telas.frota()}
  else if(a==='func'){S.func=Math.max(0,Math.min(8,S.func+ +p));telas.frota()}
@@ -533,12 +537,16 @@ cv.onpointermove=e=>{const a=dedos.get(e.pointerId);if(!a)return;dedos.set(e.poi
 cv.onpointerup=cv.onpointercancel=e=>{if((cena==='aerea'||cena==='sitio')&&e.type==='pointerup'&&ini&&Math.hypot(e.clientX-ini[0],e.clientY-ini[1])<8){const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)*devicePixelRatio,y=(e.clientY-r.top)*devicePixelRatio;if(cena==='sitio')Sitio.toque(x,y);else{const t=toqueA.find(([,p])=>noPoligono(x,y,p));if(t)ver(t[0])}}dedos.delete(e.pointerId);pinca=0};
 cv.onwheel=e=>{e.preventDefault();zoom=lim(zoom*Math.exp(-e.deltaY*.0012),.4,4);sujo=true};
 let ultP=0;
-const motores={};let motorAtual=null;
-function somMotor(){const ok=aberto&&querSom&&vel&&mod.style.display!=='grid',j=ok&&(cena==='demo'?{maq:demo.maq}:cena==='lote'&&S.jobs.find(j=>j.l===atualL&&j.maq));
- const tipo=!j?null:/^col[GMACF]$/.test(j.maq)?'colheitadeira':j.maq==='pulv'?'pulverizador':j.maq==='irrig'?'irrigacao':'trator';
- let a=null;if(tipo){a=motores[tipo];if(!a){a=motores[tipo]=new Audio(`audio/motor-${tipo}.mp3`);a.loop=true}a.volume=VOL.motor}
- if(motorAtual&&motorAtual!==a)motorAtual.pause();motorAtual=a;if(a&&a.paused&&!a.error)a.play().catch(()=>{});
- musica.volume=a&&!a.paused?VOL.musica*.45:VOL.musica}
+/* o que se ouve na fazenda: o campo 3D manda; sem ele, o serviço que está rodando */
+function somMotor(){let tipo=null,forca=.5,re=false,impl=false,outro=null;
+ if(aberto&&querSom&&mod.style.display!=='grid'){const c=Campo3D.ouvir&&Campo3D.ouvir();
+  if(c&&(c.manual||vel)){({tipo,forca,re,impl}=c)}
+  else if(!c&&vel){const j=cena==='demo'?{maq:demo.maq}:cena==='lote'&&S.jobs.find(j=>j.l===atualL&&j.maq);
+   if(j){if(/^col[GMACF]$/.test(j.maq))tipo='colheitadeira';else if(j.maq==='pulv')outro='motor-pulverizador';else if(j.maq==='irrig')outro='motor-irrigacao';else tipo='trator2'}}}
+ if(outro)Som.laco('motor',outro,.8);else Som.motor(tipo,forca);
+ Som.laco('re','re',re?.8:0,1,'efeitos');Som.laco('impl','implemento',impl?.8:0,1,'efeitos');
+ Som.vol.motor=VOL.motor;Som.vol.efeitos=VOL.efeitos;
+ musica.volume=tipo||outro?VOL.musica*.45:VOL.musica}
 function quadro(t){if(!aberto)return;requestAnimationFrame(quadro);const dt=Math.min(.2,(t-antes)/1000||0);antes=t;
  if(typeof Estrada!=="undefined"&&Estrada.ativa())return; /* na estrada o tempo da fazenda fica parado */
 
@@ -550,7 +558,7 @@ function quadro(t){if(!aberto)return;requestAnimationFrame(quadro);const dt=Math
  ver3d(dt)}
 function abrir(id){dist=id||dist;aberto=true;el.style.display='block';window.pausarPlaneta?.();tocarSom();
  const meu=Object.keys(S.lotes).find(k=>lote(k).d===dist);atualL=meu||LOTES.find(l=>l.d===dist).id;pan2={x:0,y:0};zoom=1;cena='aerea';mod.style.display='none';painel();hud();antes=performance.now();requestAnimationFrame(quadro);}
-function fechar(){aberto=false;Campo3D.mostrar(false);el.classList.remove('fdir');motorAtual?.pause();el.style.display='none';musica.pause();salvar();window.voltarPlaneta?.()}
+function fechar(){aberto=false;Campo3D.mostrar(false);el.classList.remove('fdir');Som.parar_tudo();el.style.display='none';musica.pause();salvar();window.voltarPlaneta?.()}
 Sitio.ligar({S:()=>S,data,aviso,toast,R,lim,med,lin,pronta,abrirMod,painel});
 window.Fazenda={abrir,estado:()=>S,dia:passarDia,ver,iniciar,jobs:()=>S.jobs};
 })();

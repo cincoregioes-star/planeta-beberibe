@@ -268,7 +268,7 @@ function abrirLugar(n){
   const d=DISTRITOS[atual];lugar=(n+d.lugares.length)%d.lugares.length;const l=d.lugares[lugar],u=arte(d.id+'-'+l[0]);
   $('pNome').textContent=l[1];$('pTexto').textContent=l[4];$('pAviso').textContent=l[6]?'A confirmar com quem mora no distrito.':'';
   $('pImg').style.backgroundImage=u?`url("${u}")`:'';$('pImg').textContent=u?'':'Imagem deste local ainda não enviada';
-  $('jLugar').style.display='grid';tocar('clique')}
+  $('jLugar').style.display='grid'}
 $('pAnt').onclick=()=>abrirLugar(lugar-1);$('pProx').onclick=()=>abrirLugar(lugar+1);
 
 /* ---------- painel de imagens ---------- */
@@ -301,7 +301,7 @@ addEventListener('keydown',e=>{if(e.key=='Escape'){const j=[...document.querySel
 let som=false;const tocadores={};
 function audio(n){const u=arte(n);if(!u)return null;if(!tocadores[n]||tocadores[n].dataset.u!==u){tocadores[n]?.pause();const a=new Audio(u);a.dataset.u=u;a.loop=n=='musica';a.volume=n=='musica'?.35:.6;tocadores[n]=a}return tocadores[n]}
 function tocar(n){if(!som)return;const a=audio(n);if(a){if(!a.loop)a.currentTime=0;a.play().catch(()=>{})}}
-$('bSom').onclick=()=>{som=!som;$('bSom').textContent=som?'🔊':'🔇';if(som){tocar('musica');if(!arte('musica'))$('dica').textContent='Ainda não há sons. Envie os .mp3 em 🖼️ Imagens.'}else Object.values(tocadores).forEach(a=>a.pause())};
+$('bSom').onclick=()=>{som=!som;if(typeof Som!=='undefined')Som.mudo=!som;$('bSom').textContent=som?'🔊':'🔇';if(som){tocar('musica');if(!arte('musica'))$('dica').textContent='Ainda não há sons. Envie os .mp3 em 🖼️ Imagens.'}else Object.values(tocadores).forEach(a=>a.pause())};
 
 (async()=>{
   addEventListener('resize',medir);medir();
@@ -319,6 +319,7 @@ $('bFaz').onclick=()=>Fazenda.abrir(DISTRITOS[atual].id);
 </script>
 <script src="sitio.js"></script>
 <script src="GLTFLoader.js"></script>
+<script src="som.js"></script>
 <script src="campo3d.js"></script>
 <script src="estrada.js"></script>
 <script src="fazenda.js"></script>
