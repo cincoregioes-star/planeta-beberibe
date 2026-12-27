@@ -27,3 +27,6 @@ Som de saldo insuficiente: arquivo de efeito baixado pelo autor (error-126627).
 - Plantio direto na palhada economiza o preparo, mas nasce mais mato. Triturar a palha rende um pouco mais.
 - Arar e gradear podem trazer pedras miúdas (o dobro de desgaste): cate ou passe o rolo.
 - Venda: a transportadora cobra 10%. Levando a carga (picape 3 t, trator com carreta 20 t, caminhão 40 t) ao Mercado de Beberibe, Porto de Parajuru ou Cooperativa do Itapeim, você recebe o preço do local.
+- Mato em três fases (5%, 12% e 22% de perda); a capinadeira só pega mato pequeno e médio.
+- Depois de 3 colheitas sem calcário a safra perde 12%.
+- Em terra de sequeiro, plantar fora de janeiro a maio rende 20% menos.

@@ -110,7 +110,7 @@ function nova(o){
  medir(o.tam||1.35);cenario();
  if(grupo){S?.chao.dispose();cena.remove(grupo)}grupo=new T.Group();cena.add(grupo);
  const cfg=o.op==='img'?{faixas:o.img.faixas,de:o.solo,para:o.img.para||o.solo,imp:null,nome:'a máquina'}:o.op==='ver'?{...OP.ver,de:o.solo}:o.op==='carregar'&&CULTURA[o.cultura]?.perene?{...OP.carregar,para:'s-plantado'}:OP[o.op],c=caminho(Math.max(1,Math.round(cfg.faixas*K)));
- S={img:o.img,classe:o.classe||'2',lav:o.lavoura,quer:o.dirigir,chave:o.chave,op:o.op,cfg,c,cultura:o.cultura,maq:o.maq,feito:new Uint8Array(NX*NZ),nFeito:0,fase:'campo',manual:false,baixo:true,ligado:true,cam:camPref,cruz:false,vCruz:14,gps:false,linha:-1,insumo:null,chega:null,novo:!vistos.has(o.chave),
+ S={img:o.img,classe:o.classe||'2',lav:o.lavoura,mato:o.mato,quer:o.dirigir,chave:o.chave,op:o.op,cfg,c,cultura:o.cultura,maq:o.maq,feito:new Uint8Array(NX*NZ),nFeito:0,fase:'campo',manual:false,baixo:true,ligado:true,cam:camPref,cruz:false,vCruz:14,gps:false,linha:-1,insumo:null,chega:null,novo:!vistos.has(o.chave),
   yaw:0,incl:0,zm:1,foco:[0,0],pan:(o.pan||[0,0]).slice(),v:0,leme:0,x:c.P[0][0],z:c.P[0][1],rumo:0,sA:null,tanque:0,carga:0,descarregando:false,veic:null,imp:null,apoio:null,reb:null,prog:0,tSilo:0,rota:null,ang:null,sujoChao:true,pronto:false,aviso:''};
  vistos.add(o.chave);
  if(o.op==='plantar'||o.op==='img'&&/^m(6|9|10|16)$/.test(o.img.arq))S.insumo=1;
@@ -128,7 +128,8 @@ function montar(){const cfg=S.cfg,colher=S.op==='colher';
  const marca=v=>{v.g.userData.veiculo=true;return v};
  if(S.op==='img'){S.veic=marca(cartaz(S.img));if(PUXADAS.test(S.img.arq)){S.capo=marca(trator());S.capo.g.visible=false}const v=S.lav;if(S.img.broto)broto();else if(v){plantas(v.img+'.webp',v.h,v.a,v.d*Math.sqrt(K),v.d*Math.sqrt(K),true);if(!S.img.corta)S.celulas=null}else S.celulas=null}
  else if(S.op==='ver'){S.veic=marca(trator());S.veic.g.position.set(W/2-4,0,L/2+4.5);S.veic.g.rotation.y=-PI/2;S.cam=2;S.celulas=null;
-  const v=S.lav;if(v)plantas(v.img+'.webp',v.h,v.a,v.d*Math.sqrt(K),v.d*Math.sqrt(K),true)}
+  const v=S.lav,f=S.mato;if(f)plantas('p-mato.webp',[0,.45,.8,1.3][f],MATO,[0,3.4,2.5,1.9][f]*Math.sqrt(K),[0,3.1,2.3,1.7][f]*Math.sqrt(K),true);
+  if(v){const fileira=v.d<=1.3;plantas(v.img+'.webp',v.h,v.a,v.d*Math.sqrt(K)*(fileira?1.5:1),v.d*Math.sqrt(K)*(fileira?.68:1),true)}}
  else if(colher){S.veic=marca(colheitadeira());S.apoio=marca(trator());S.reb=marca(reboque('CARRETA'));S.apoio.g.position.set(W/2+6,0,L/2+10);S.apoio.g.rotation.y=PI;plantio(S.cultura,true)}
  else if(rocar){S.veic=marca(rocadeira());plantas('p-mato.webp',1.1,MATO,1.3*Math.sqrt(K),1.2*Math.sqrt(K),true)}
  else{S.veic=marca(trator());S.imp=marca(reboque(cfg.imp));if(S.op==='plantar')broto();if(S.op==='carregar'){plantio(S.cultura);if(CULTURA[S.cultura].perene)S.celulas=null}}
@@ -141,12 +142,12 @@ function cruzes(w,h){const pos=[],uv=[],idx=[];for(let k=0;k<3;k++){const a=k*PI
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);return g}
 function plantas(arq,h,asp,dx,dz,visivel){const pes=[],r=i=>Math.abs(Math.sin(i*91.7)*4375.5)%1;
  for(let x=-W/2+dx/2;x<W/2;x+=dx)for(let z=-L/2+dz/2;z<L/2;z+=dz)pes.push([x,z]);
- const m=new T.InstancedMesh(cruzes(h*asp,h),new T.MeshBasicMaterial({map:tex(arq),alphaTest:.45,side:T.DoubleSide}),pes.length),o=new T.Object3D();
+ const m=new T.InstancedMesh(cruzes(h*asp,h),new T.MeshBasicMaterial({map:tex(arq),alphaTest:.3,side:T.DoubleSide}),pes.length),o=new T.Object3D();
  S.celulas=Array.from({length:NX*NZ},()=>[]);S.mats=[];S.zero=new T.Matrix4().makeScale(0,0,0);
  pes.forEach(([x,z],i)=>{o.position.set(x+(r(i)-.5)*.22,0,z+(r(i+7)-.5)*.22);o.rotation.y=r(i+3)*PI;o.scale.setScalar(.85+r(i+5)*.3);o.updateMatrix();
   S.mats[i]=o.matrix.clone();m.setMatrixAt(i,visivel?o.matrix:S.zero);const c=cel(x,z);if(c>=0)S.celulas[c].push(i)});
  m.frustumCulled=false;grupo.add(m);S.lavoura=m;S.some=visivel}
-const plantio=(c)=>{const C=CULTURA[c];plantas(C.img+'.webp',C.h,C.a,C.dx*Math.sqrt(K),C.dz*Math.sqrt(K),true)};
+const plantio=(c)=>{const C=CULTURA[c],f=C.dx<=1.3;plantas(C.img+'.webp',C.h,C.a,C.dx*Math.sqrt(K)*(f?1.35:1),C.dz*Math.sqrt(K)*(f?.74:1),true)};
 const broto=()=>plantas('p-broto.webp',.42,1,1.1*Math.sqrt(K),.8*Math.sqrt(K),false);
 
 const cel=(x,z)=>{const i=Math.floor((x+W/2)/CS),j=Math.floor((z+L/2)/CS);return i<0||j<0||i>=NX||j>=NZ?-1:j*NX+i};
@@ -418,7 +419,7 @@ if(S.op==='rocar'&&S.fase==='campo'&&liga&&(!S.manual||Math.abs(ds)>.001)){const
  if(modo===1){const cb=colher&&ativo===S.veic,solta=foto1&&!S.capo,f=cb?2.45:solta?1:-.12,h=cb?4.25:solta?3.4:2.5;if(ativo.vidro)ativo.vidro.visible=false;
   const px=x+Math.sin(rumo)*f,pz=z+Math.cos(rumo)*f,a=rumo+S.yaw;cam.position.set(px,h,pz);cam.lookAt(px+Math.sin(a)*10,h-(cb?4:1.9)+S.incl*7,pz+Math.cos(a)*10);cam.fov=lim(62/zoom,25,85)}
  else if(modo===0){const alvo=rumo+PI+(S.op==='img'?.75:0);S.ang=S.ang===null?alvo:S.ang+dif(alvo,S.ang)*Math.min(1,o.dt*(S.manual?3.5:2.2));
-  orbita(x+Math.sin(rumo)*3.5,1.8,z+Math.cos(rumo)*3.5,S.ang+S.yaw,(S.op==='img'?17:15)*longe,.32+S.incl)}
+  orbita(x+Math.sin(rumo)*3.5,1.8,z+Math.cos(rumo)*3.5,S.ang+S.yaw,(S.op==='img'?17:15)*longe*(o.W<=700?(colher&&ativo===S.veic?1.6:1.25):1),(o.W<=700?.42:.32)+S.incl)}
  else if(modo===2)orbita(0,0,0,PI+.5+S.yaw,(S.op==='ver'?70:88)*K*longe,.64+S.incl);
  else{const a=PI+S.yaw,d=38*longe,p=d/o.area.h*1.1;
   /* o chão acompanha o dedo */
