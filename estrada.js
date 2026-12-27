@@ -333,7 +333,7 @@ function interface_(){
  mini=add('canvas','right:8px;top:118px;width:128px;height:128px;border-radius:10px;border:1px solid #6b7fc0','dados2');mini.width=mini.height=256;
  const barra=add('div','left:8px;right:8px;top:8px;display:flex;gap:6px;flex-wrap:wrap');
  const bt=(pai,id,txt,cls,css)=>{const b=document.createElement('button');b.type='button';b.dataset.e=id;b.textContent=txt;if(cls)b.className=cls;if(css)b.style.cssText=css;pai.append(b);botoes[id]=b;return b};
- bt(barra,'sair','← Fazenda');bt(barra,'destinos','📍 Destinos');bt(barra,'veiculos','🚜 Veículo');bt(barra,'cam','📷 3ª pessoa');bt(barra,'buzina','📯 Buzina');
+ bt(barra,'sair','← Fazenda');bt(barra,'destinos','📍 Destinos');bt(barra,'veiculos','🚜 Veículo');bt(barra,'cam','📷 3ª pessoa');bt(barra,'mouse','🖱️ Mouse');bt(barra,'buzina','📯 Buzina');
  bt(el,'auto','🕹️ Eu dirijo','a','left:50%;transform:translateX(-50%);bottom:12px;background:#2f7d3a');
  bt(el,'esq','◀','a pad','left:8px;bottom:12px');bt(el,'dir','▶','a pad','left:74px;bottom:12px');bt(el,'acel','▲','a pad','right:8px;bottom:78px');bt(el,'re','▼','a pad','right:8px;bottom:12px');
  painel=add('div','left:8px;top:54px;width:min(340px,calc(100% - 16px));max-height:calc(100% - 140px);overflow:auto;display:none;z-index:4','cx');
@@ -350,16 +350,17 @@ function abaixo(){const b=el.querySelector('[data-e="sair"]').parentElement,y=b.
 function mostrarCartao(h,preso){cartao.innerHTML=h+(preso?' <button data-e="fechar">Fechar</button>':'');cartao.style.display='block';cartaoPreso=preso}
 const todos=()=>[...vendas.map(v=>({...v,id:'v:'+v.pv})),{id:'c:patio',nome:'Concessionária Beberibe',...patio},...op.lotes().map(l=>({id:'l:'+l.id,nome:l.n,lote:l,...fazendas[l.d]})),...DISTRITOS.map(d=>({id:'f:'+d.id,nome:'Fazenda de '+d.nome,...fazendas[d.id]})),...pontos.map(p=>({...p,id:'p:'+p.id}))];
 function acao(c,p){
- if(c==='sair')return fechar();
+ if(c==='sair'){MouseCam.ligar(false);return fechar()}
  if(c==='vender'){const[pv,k]=p.split(':');op.entregar(pv,eu.tipo,k);return cartaoVenda(vendas.find(v=>v.pv===pv))}
  if(c==='fechar'&&naVenda){vendaDispensada=naVenda;naVenda=null}
- if(c==='loja'){painelFechar();for(const k in tecla)tecla[k]=0;vel=0;auto=false;rota=null;destino=null;farol.visible=false;Som.parar_tudo();return op.loja()}
+ if(c==='loja'){MouseCam.ligar(false);painelFechar();for(const k in tecla)tecla[k]=0;vel=0;auto=false;rota=null;destino=null;farol.visible=false;Som.parar_tudo();return op.loja()}
  if(c==='buzina')return Som.toca(/^(trator|colhe|roca|caminhao|van)/.test(eu.tipo)?'buzina-grave':'buzina');
- if(c==='cam'){camera=1-camera;try{localStorage.setItem('safra-cam',camera)}catch(e){}olhar=null}
+ if(c==='mouse'){MouseCam.alternar();if(MouseCam.ligado)mostrarAviso();return}
+ if(c==='cam'){mYaw=mIncl=0;mZoom=1;camera=1-camera;try{localStorage.setItem('safra-cam',camera)}catch(e){}olhar=null}
  else if(c==='auto'){if(auto&&rota){auto=false}else if(rota){auto=true;const c2=caminho(perto(pos),destino.no);rota=faixa(c2);iRota=0}else auto=!auto;vel=lim(vel,-5,8);if(!rota&&auto){auto=false;acao('destinos')}}
  else if(c==='fechar'){cartao.style.display='none';cartaoPreso=false}
  else if(c==='trabalhar'){fechar(p)}
- else if(c==='destinos'){if(painel.style.display==='block')return painelFechar();const l=op.lotes();
+ else if(c==='destinos'){MouseCam.ligar(false);if(painel.style.display==='block')return painelFechar();const l=op.lotes();
   painel.innerHTML=`<b>Para onde?</b><div class="op" style="margin-top:8px"><button data-e="modo:eu" class="${modoEu?'on':''}">🕹️ Eu dirijo</button><button data-e="modo:auto" class="${modoEu?'':'on'}">🤖 Piloto leva</button></div><h4>Minhas terras</h4><div class="op">${l.length?l.map(x=>`<button data-e="ir:l:${x.id}">${x.n} · ${x.ha} ha</button>`).join(''):'<span>Você ainda não comprou terra. Compre na vista aérea.</span>'}</div>`+
    '<h4>Vender a safra</h4><div class="op">'+vendas.map(v=>`<button data-e="ir:v:${v.pv}">🌽 ${v.nome}</button>`).join('')+'</div>'+
    '<h4>Concessionária</h4><div class="op"><button data-e="loja">🛒 Abrir a loja</button><button data-e="ir:c:patio">🚗 Ir até a loja</button></div>'+
@@ -404,15 +405,17 @@ function sons(){
  let m=null,d=55;for(const o of transito){const q=Math.hypot(o.x-pos[0],o.z-pos[1]);if(q<d){d=q;m=o}
   if(q<9&&!passados.has(o)&&Math.abs(Math.cos(o.h-rumo))>.5&&(Math.cos(o.h-rumo)<0||v>o.vel+3)){passados.add(o);Som.toca('passa',.5)}else if(q>30)passados.delete(o)}
  const s=m&&Som.MOTOR[m.v.tipo];Som.laco('perto',s?s[0]:null,m?.45*(1-d/55):0,s?s[1]*1.05:1)}
-let nq=0;
+let nq=0,mYaw=0,mIncl=0,mZoom=1;
+const mostrarAviso=()=>{aviso='Mexa o mouse para olhar em volta. Roda aproxima; Esc ou M solta.';avisoT=performance.now()};
 function quadro(agora){if(!aberta)return;requestAnimationFrame(quadro);const dt=Math.min(.1,(agora-antes)/1000||0);antes=agora;
  const W=el.clientWidth,H=el.clientHeight;if(cv._w!==W||cv._h!==H){ren.setSize(W,H,false);cv._w=W;cv._h=H;cam.aspect=W/H;cam.updateProjectionMatrix()}
  if(typeof Loja!=='undefined'&&Loja.ativa())return; /* dentro da loja a estrada espera */
  andar(dt);outros(dt);naLoja();nosPontos();
  const t=eu.t,[x,z]=pos,fx=Math.sin(rumo),fz=Math.cos(rumo);
- if(camera===1){const[h,f]=t.olho;if(eu.vidro)eu.vidro.visible=false;cam.position.set(x+fx*f,h,z+fz*f);cam.lookAt(x+fx*(f+20),h-1.6,z+fz*(f+20))}
- else{if(eu.vidro)eu.vidro.visible=true;olhar=olhar===null?rumo:olhar+dif(rumo,olhar)*Math.min(1,dt*3.5);let d=t.cam,alt=d*.42;for(let k=0;k<8&&solidos.some(c=>entrou(caixa(x-Math.sin(olhar)*d,z-Math.cos(olhar)*d,0,1.5,1.5),c)>0);k++){d*=.82;alt+=1.6} /* não deixa a câmera entrar numa casa */
-  cam.position.set(x-Math.sin(olhar)*d,alt,z-Math.cos(olhar)*d);cam.lookAt(x+fx*5,1.5,z+fz*5)}
+ const mc=MouseCam.ler();mYaw-=mc.dx*.004;mIncl=lim(mIncl+mc.dy*(camera===1?-.0025:.003),-.5,1);mZoom=lim(mZoom*mc.z,.4,3);
+ if(camera===1){mYaw=lim(mYaw,-1.9,1.9);const[h,f]=t.olho,a=rumo+mYaw;if(eu.vidro)eu.vidro.visible=false;cam.position.set(x+fx*f,h,z+fz*f);cam.lookAt(x+fx*f+Math.sin(a)*20,h-1.6+mIncl*14,z+fz*f+Math.cos(a)*20)}
+ else{if(eu.vidro)eu.vidro.visible=true;olhar=olhar===null?rumo:olhar+dif(rumo,olhar)*Math.min(1,dt*3.5);let d=t.cam/mZoom,alt=d*lim(.42+mIncl*.8,.06,1.3);const ol=olhar+mYaw;for(let k=0;k<8&&solidos.some(c=>entrou(caixa(x-Math.sin(ol)*d,z-Math.cos(ol)*d,0,1.5,1.5),c)>0);k++){d*=.82;alt+=1.6} /* não deixa a câmera entrar numa casa */
+  cam.position.set(x-Math.sin(ol)*d,alt,z-Math.cos(ol)*d);cam.lookAt(x+fx*(mYaw?0:5),1.5,z+fz*(mYaw?0:5))}
  cabine.style.display=camera===1&&t.cabine?'block':'none';volante.style.display=camera===1?'block':'none';volante.style.transform=`rotate(${-leme*150}deg)`;
  ren.render(cena,cam);
  sons();

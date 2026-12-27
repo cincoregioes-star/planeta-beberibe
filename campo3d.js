@@ -416,11 +416,12 @@ if(S.op==='rocar'&&S.fase==='campo'&&liga&&(!S.manual||Math.abs(ds)>.001)){const
  /* arrastar: gira e inclina; na câmera livre, passeia pelo campo */
  const ax=o.pan[0]-S.pan[0],ay=o.pan[1]-S.pan[1];S.pan=o.pan.slice();
  if(modo!==3){S.yaw+=ax*.008;S.incl=lim(S.incl+ay*.006,-.5,1.1)}
+ const mc=MouseCam.ler();S.yaw-=mc.dx*.004;S.incl=lim(S.incl+mc.dy*(modo===1?-.002:.003),-.5,1.1);S.zm=lim(S.zm*mc.z,.3,4);
  const zoom=lim(o.zoom*S.zm,.25,6),longe=(asp<1.2?1.2/asp:1)/zoom;
  if(S.apoio?.vidro)S.apoio.vidro.visible=true;if(S.veic.vidro)S.veic.vidro.visible=true;
  /* órbita em volta de um ponto: distância d, elevação e */
  const orbita=(tx,ty,tz,a,d,e)=>{e=lim(e,.08,1.5);cam.position.set(tx+Math.sin(a)*d*Math.cos(e),ty+d*Math.sin(e),tz+Math.cos(a)*d*Math.cos(e));cam.lookAt(tx,ty,tz);cam.fov=46};
-  if(modo===1){const cb=!!ativo.molinete,f=cb?2.45:ativo.olho?ativo.olho[0]:-.12,h=cb?4.25:ativo.olho?ativo.olho[1]:2.5;if(ativo.vidro)ativo.vidro.visible=false;
+  if(modo===1){S.yaw=lim(S.yaw,-1.9,1.9);const cb=!!ativo.molinete,f=cb?2.45:ativo.olho?ativo.olho[0]:-.12,h=cb?4.25:ativo.olho?ativo.olho[1]:2.5;if(ativo.vidro)ativo.vidro.visible=false;
   const px=x+Math.sin(rumo)*f,pz=z+Math.cos(rumo)*f,a=rumo+S.yaw;cam.position.set(px,h,pz);cam.lookAt(px+Math.sin(a)*10,h-(cb?4:1.9)+S.incl*7,pz+Math.cos(a)*10);cam.fov=lim(62/zoom,25,85)}
  else if(modo===0){const reboca=!!S.imp&&ativo===S.veic,frente=reboca?-1.5:3.5,alvo=rumo+PI+(reboca?.4:0);S.ang=S.ang===null?alvo:S.ang+dif(alvo,S.ang)*Math.min(1,o.dt*(S.manual?3.5:2.2));
   orbita(x+Math.sin(rumo)*frente,1.2,z+Math.cos(rumo)*frente,S.ang+S.yaw,(reboca?18:15)*longe*(o.W<=700?(ativo.molinete?1.6:1.25):1),(o.W<=700?.42:reboca?.4:.32)+S.incl)}

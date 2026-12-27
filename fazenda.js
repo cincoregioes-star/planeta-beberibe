@@ -191,10 +191,14 @@ function colher(l,s,k){const c=CULT[k],f=fatores(s,c);let q=c.t*l.ha;for(const v
 /* ---------- contratos com os vizinhos ---------- */
 const VIZ=['Seu Raimundo','Dona Francisca','Seu Zé Airton','Dona Socorro','Seu Chagas','Dona Neide','Seu Valdemar','Dona Lúcia'];
 const TIPOS=[['arar','arado','milho',520,190],['plantar','plant','milho',430,120],['plantar','plant','feijao',430,120],['colher','colG','milho',900,330],['colher','colM','feijao',850,300],['colher','colA','arroz',950,340],['rocar','roca','milho',260,80],['enfardar','enfard','milho',300,90],['grade','grade','milho',330,80],['calc','calc','milho',210,40],['pulv','pulv','milho',170,25],['colher','colC','cana',1900,700],['colher','colMd','mandioca',1300,450],['rolar','rolo','milho',150,30],['triturar','tritur','milho',260,75],['capinar','capin','milho',240,60],['colher','colF','eucalipto',3200,1100]];
-function ofertas(){const mes=Math.floor(S.dia/30);if(S.contr?.mes===mes)return S.contr.lista;
- const lista=[0,1,2,3].map(i=>{const[op,maq,cultura,paga,gasto]=TIPOS[Math.floor(Math.random()*TIPOS.length)],ha=Math.round(rnd(3,40));
+/* todo mês há um vizinho pedindo cada tipo de serviço */
+function ofertas(){const mes=Math.floor(S.dia/30);if(S.contr?.mes===mes&&S.contr.v===2)return S.contr.lista;
+ const lista=TIPOS.map(([op,maq,cultura,paga,gasto],i)=>{const ha=Math.round(rnd(3,40));
   return{id:mes+'-'+i,quem:VIZ[Math.floor(Math.random()*VIZ.length)],local:D[Math.floor(Math.random()*D.length)].nome,op,maq,cultura,ha,paga:Math.round(ha*paga*rnd(.9,1.15)/10)*10,gasto:ha*gasto}});
- S.contr={mes,lista};return lista}
+ S.contr={mes,lista,v:2};return lista}
+/* com máquina sua (e trator à altura) o pagamento é cheio; sem ela, o aluguel sai do pagamento */
+function servico(c){const o=c.op==='colher'?opColher(c.cultura):c.op==='plantar'?opPlantar(c.cultura):{maq:c.maq},minha=maqPropria(o),
+ aluguel=Math.round(Math.min(MAQ[c.maq].alug*c.ha,c.paga*.4)/10)*10;return{minha,aluguel,recebe:minha?c.paga:c.paga-aluguel}}
 const nomeServico=c=>c.serv||(c.op==='grade'?'Gradear':c.op==='calc'?'Espalhar calcário':c.op==='pulv'?'Pulverizar':c.op==='rolar'?'Passar o rolo':c.op==='triturar'?'Triturar a palha':c.op==='capinar'?'Capinar':c.op==='arar'?'Arar':c.op==='rocar'?'Roçar o mato':c.op==='enfardar'?'Recolher a palha':c.op==='plantar'?'Plantar '+CULT[c.cultura].n:'Colher '+CULT[c.cultura].n);
 function pagarContrato(h){S.din+=h.paga;aviso(`Contrato entregue a ${h.quem}: recebeu ${R(h.paga)}.`);salvar();demo=null;cena='aerea';painel();hud();sujo=true;telas.contratos()}
 
@@ -281,6 +285,7 @@ const css=document.createElement('style');css.textContent=`
 .flin{display:grid;grid-template-columns:64px 1fr auto;gap:10px;align-items:center;border-bottom:1px solid #26345c;padding:8px 0}
 .flin img{width:64px;height:64px;object-fit:contain}
 #ftoast{pointer-events:none;position:absolute;left:8px;top:104px;z-index:2;max-width:min(360px,90%);background:#0d1630f0;border-left:4px solid #ffc857;border-radius:8px;padding:8px 12px;display:none;font-size:14px}
+@media(hover:none){#faz [data-a="mouse"],#est [data-e="mouse"]{display:none!important}}
 #faz.fdir .fpan,#faz.fsem .fpan,#faz.fsem .fguia{display:none!important}
 #bFaz{background:#2f7d3a;border-color:#6fe39a}
 .flin.sem{grid-template-columns:1fr auto}
@@ -295,9 +300,9 @@ const css=document.createElement('style');css.textContent=`
 document.head.append(css);
 const el=document.createElement('section');el.id='faz';
 el.innerHTML=`<canvas></canvas><div class="fbar"><button data-a="sair">← Planeta</button><b>🚜 Safra Beberibe</b><span id="fdin"></span><span id="fdata"></span>
-<button data-a="vel0">⏸</button><button data-a="vel1" class="on">▶</button><button data-a="vel4">⏩</button><button data-a="esconder" title="Esconder ou mostrar as informações da tela">👁<span> Esconder</span></button><button data-a="som">🔊</button><button data-a="cam" class="on" title="Câmera acompanha a máquina">🎥</button>
+<button data-a="vel0">⏸</button><button data-a="vel1" class="on">▶</button><button data-a="vel4">⏩</button><button data-a="esconder" title="Esconder ou mostrar as informações da tela">👁<span> Esconder</span></button><button data-a="mouse" title="Câmera no mouse (tecla M)">🖱️<span> Mouse</span></button><button data-a="som">🔊</button><button data-a="cam" class="on" title="Câmera acompanha a máquina">🎥</button>
 <button data-a="concessionaria" title="Loja de máquinas e caminhonetes">🏬<span> Concessionária</span></button>
-<button data-a="estrada" title="Dirigir pela estrada">🛣️<span> Estrada</span></button><button data-a="aerea" title="Vista aérea">🛩️<span> Aérea</span></button><button data-a="sitio" title="Sítio">🏡<span> Sítio</span></button><button data-a="estoque" title="Estoque e feira">🧺<span> Estoque</span></button><button data-a="contratos" title="Contratos">📜<span> Contratos</span></button><button data-a="missoes" title="Missões">🏅<span> Missões</span></button><button data-a="mapa" title="Mapa das terras">📍<span> Mapa</span></button><button data-a="calendario" title="Calendário e previsão">📅<span> Calendário</span></button><button data-a="terras" title="Terras">🗺️<span> Terras</span></button><button data-a="frota" title="Máquinas e equipe">🚜<span> Máquinas e equipe</span></button><button data-a="silo" title="Silo e mercado">🌽<span> Silo e mercado</span></button><button data-a="banco" title="Banco">🏦<span> Banco</span></button><button data-a="hist" title="Relatórios">📋<span> Relatórios</span></button><button data-a="ajuda">❓</button></div>
+<button data-a="estrada" title="Dirigir pela estrada">🛣️<span> Estrada</span></button><button data-a="aerea" title="Vista aérea">🛩️<span> Aérea</span></button><button data-a="sitio" title="Sítio">🏡<span> Sítio</span></button><button data-a="estoque" title="Estoque e feira">🧺<span> Estoque</span></button><button data-a="contratos" title="Prestar serviços aos vizinhos">🤝<span> Serviços</span></button><button data-a="missoes" title="Missões">🏅<span> Missões</span></button><button data-a="mapa" title="Mapa das terras">📍<span> Mapa</span></button><button data-a="calendario" title="Calendário e previsão">📅<span> Calendário</span></button><button data-a="terras" title="Terras">🗺️<span> Terras</span></button><button data-a="frota" title="Máquinas e equipe">🚜<span> Máquinas e equipe</span></button><button data-a="silo" title="Silo e mercado">🌽<span> Silo e mercado</span></button><button data-a="banco" title="Banco">🏦<span> Banco</span></button><button data-a="hist" title="Relatórios">📋<span> Relatórios</span></button><button data-a="ajuda">❓</button></div>
 <div id="ftoast"></div><div class="fpan"></div><div class="fmod"><div class="fcx"></div></div>`;
 document.body.append(el);
 const cv=el.querySelector('canvas'),g=cv.getContext('2d'),pan=el.querySelector('.fpan'),mod=el.querySelector('.fmod'),cx=el.querySelector('.fcx');
@@ -454,7 +459,8 @@ const telas={
   lin('p-toras','Madeira no pátio',`${pt.toFixed(0)} t de toras · ${R(S.precos.eucalipto*frete)}/t na indústria`+(serr?' · na serraria cada tonelada rende 0,5 m³ de tábua':' · construa a serraria no Sítio para serrar'),pt>=.5?`<button data-a="toras">Vender toras</button>${serr?' <button data-a="serrar">Serrar</button>':''}`:'')+
   Object.entries(CULT).filter(([,c])=>!c.toras).map(([k,c])=>lin(c.img[1],c.n,`${R(S.precos[k])}/t (média ${R(c.preco)}) · no silo: ${(S.silo[k]||0).toFixed(1)} t${S.hprec[k]?.length>1?' · últimos meses: '+S.hprec[k].map(R).join(' → '):''}`,S.silo[k]?`<button data-a="venderg:${k}">Transportadora (−10%)</button>`:'')).join(''))},
  banco(){abrirMod(`<h3>Banco</h3><p>Seguro da safra: <b>${S.seguro?'contratado':'sem seguro'}</b> · R$ 40 por hectare plantado ao mês; paga parte da perda quando a safra sai abaixo de 60%.</p><p><button data-a="seguro">${S.seguro?'Cancelar seguro':'Contratar seguro'}</button></p><p>Dívida: <b>${R(S.divida)}</b> · juros de 1,2% ao mês.</p><button data-a="emp:100000">Pegar ${R(100000)}</button> <button data-a="pagar">Pagar até ${R(100000)}</button><p><button data-a="zerar">Recomeçar o jogo</button></p>`)},
- contratos(){abrirMod('<h3>Contratos com os vizinhos</h3><small>Faça o serviço no campo 3D com a sua mão ou com o ajudante e receba o pagamento. O combustível sai na hora de aceitar. Novas ofertas todo mês.</small>'+(ofertas().length?ofertas().map(c=>lin(null,`<b>${nomeServico(c)}</b> · ${c.ha} ha`,`${c.quem}, ${c.local} · paga ${R(c.paga)} · diesel ${R(c.gasto)}`,`<button data-a="aceitar:${c.id}">Aceitar</button>`)).join(''):'<p>Sem ofertas. Volte no mês que vem.</p>'))},
+ contratos(){const l=ofertas().map(c=>({c,s:servico(c)})).sort((a,b)=>!!b.s.minha-!!a.s.minha||b.s.recebe-a.s.recebe);
+  abrirMod('<h3>Prestar serviços aos vizinhos</h3><small>Arar, plantar, colher e outros serviços, por empreitada. Com a sua máquina você recebe o valor cheio; sem ela, o aluguel sai do pagamento. O diesel sai na hora de aceitar. Pedidos novos todo mês.</small>'+(l.length?l.map(({c,s})=>lin('m'+MAQ[c.maq].m,`<b>${nomeServico(c)}</b> · ${c.ha} ha`,`${c.quem}, ${c.local}<br>${s.minha?'✅ com a sua máquina':`alugada (−${R(s.aluguel)})`} · você recebe <b>${R(s.recebe)}</b> · diesel ${R(c.gasto)}`,`<button data-a="aceitar:${c.id}">${s.minha?'Usar a minha':'Alugar e fazer'}</button>`)).join(''):'<p>Todos os pedidos deste mês foram feitos. Volte no mês que vem.</p>'))},
  hist(){abrirMod('<h3>Relatórios de safra</h3>'+(S.hist.length?S.hist.map(htmlRel).join(''):'<p>Nenhuma colheita ainda.</p>')+'<h3>Diário</h3>'+S.msg.map(m=>`<small>${m}</small>`).join(''))},
  copia(){salvar();abrirMod(`<h3>Guardar ou levar o jogo</h3><small>O jogo fica salvo só neste navegador. Copie o texto abaixo e guarde; para continuar em outro aparelho, cole aqui e toque em Carregar.</small><textarea rows="7" style="width:100%;box-sizing:border-box;margin:8px 0">${JSON.stringify(S).replace(/&/g,'&amp;').replace(/</g,'')}</textarea><button data-a="copiar">Copiar</button> <button data-a="restaurar">Carregar o texto</button>`)},
  ajuda(){abrirMod(`<h3>Como jogar</h3><p><button data-a="copia">💾 Guardar ou levar o jogo</button></p><ol><li>Em <b>Terras</b>, escolha o distrito e compre um lote (comece por um pequeno).</li><li>Faça a <b>análise de solo</b>. Na <b>Garagem</b>, escolha o trator, engate o implemento e trabalhe no talhão dirigindo ou chame o ajudante: cate pedras, faça calagem, subsole, are e gradeie.</li><li>Plante de preferência de <b>janeiro a abril</b> (quadra chuvosa). No seco, use lote com água.</li><li>Cuide: adubo, irrigação, mato e pragas. Respeite a carência e use EPI. Com chuva não se colhe nem se pulveriza.</li><li>Colha, guarde no silo e venda quando o preço subir.</li><li><b>Eucalipto</b>: plante as mudas, corte com a colhedora florestal, leve as toras com o caminhão toreiro e venda ou serre na serraria do Sítio.</li><li>Depois da colheita há palhada: dá para fazer <b>plantio direto</b>.</li></ol><small>Lotes, preços, prazos e produtividades são simplificados e fictícios. Para uso no campo, consulte um engenheiro agrônomo.</small>`)}};
@@ -537,6 +543,7 @@ function ver(id){cena='lote';atualL=id;dist=lote(id).d;mod.style.display='none';
 function esconder(sim){el.classList.toggle('fsem',sim);const b=el.querySelector('[data-a="esconder"]');b.classList.toggle('on',sim);b.querySelector('span').textContent=sim?' Mostrar':' Esconder';
  try{localStorage.setItem('safra-esconder',sim?'1':'')}catch(e){}sujo=true}
 try{if(localStorage.getItem('safra-esconder'))esconder(true)}catch(e){}
+addEventListener('mousecam',e=>el.querySelector('[data-a="mouse"]').classList.toggle('on',e.detail));
 el.addEventListener('input',e=>{const k=e.target.dataset.vol;if(!k)return;VOL[k]=e.target.value/100;e.target.nextElementSibling.textContent=e.target.value+'%';
  try{localStorage.setItem('safra-volumes',JSON.stringify(VOL))}catch(x){}somMotor();tocarSom()});
 el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
@@ -550,6 +557,7 @@ el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  else if(a.startsWith('vel')){vel=+a[3];el.querySelectorAll('[data-a^=vel]').forEach(x=>x.classList.toggle('on',x===b))}
  else if(a==='cam'){camera=!camera;b.classList.toggle('on',camera)}
  else if(a==='som'){painelSom();tocarSom()}
+ else if(a==='mouse'){MouseCam.alternar();b.blur();if(MouseCam.ligado)toast('Mexa o mouse para olhar em volta. Roda aproxima; Esc ou M solta.');return}
  else if(a==='esconder')esconder(!el.classList.contains('fsem'))
  else if(a==='mudo'){querSom=!querSom;el.querySelector('[data-a="som"]').textContent=querSom?'🔊':'🔇';tocarSom();painelSom()}
  else if(a==='demo'){cena='demo';novaDemo(p);pan2={x:0,y:0};zoom=1;mod.style.display='none'}
@@ -557,7 +565,7 @@ el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  else if(a==='aerea'){cena='aerea';dist=p||dist;pan2={x:0,y:0};zoom=1;mod.style.display='none'}
  else if(a==='sitio'){cena=cena==='sitio'?'aerea':'sitio';pan2={x:0,y:0};zoom=1;mod.style.display='none'}
  else if(a==='seguro'){S.seguro=!S.seguro;telas.banco()}
- else if(a==='aceitar'){const c=ofertas().find(x=>x.id===p);if(c&&gasta(c.gasto)){S.contr.lista=S.contr.lista.filter(x=>x!==c);demo={...c,contrato:true,tam:tamanho(c.ha),chave:'c'+c.id,prog:.02};if(IMG3[c.maq]){demo.serv=nomeServico(c);cenaImg(demo,c.maq,'Contrato · '+demo.serv)}cena='demo';pan2={x:0,y:0};zoom=1;mod.style.display='none'}}
+ else if(a==='aceitar'){const c=ofertas().find(x=>x.id===p);if(c&&gasta(c.gasto)){S.contr.lista=S.contr.lista.filter(x=>x!==c);const sv=servico(c);if(sv.minha)S.frota[sv.minha]=Math.max(6,S.frota[sv.minha]-Math.min(8,c.ha*.2));demo={...c,paga:sv.recebe,contrato:true,tam:tamanho(c.ha),chave:'c'+c.id,prog:.02};if(IMG3[c.maq]){demo.serv=nomeServico(c);cenaImg(demo,c.maq,'Contrato · '+demo.serv)}cena='demo';pan2={x:0,y:0};zoom=1;mod.style.display='none'}}
  else if(a==='estoque')Sitio.estoque();else if(a==='missoes')Sitio.missoes();
  else if(telas[a])telas[a]();
  else if(a==='dist'){dist=p;telas.terras()}
@@ -629,7 +637,7 @@ function quadro(t){if(!aberto)return;requestAnimationFrame(quadro);const dt=Math
  ver3d(dt)}
 function abrir(id){dist=id||dist;aberto=true;el.style.display='block';window.pausarPlaneta?.();tocarSom();
  const meu=Object.keys(S.lotes).find(k=>lote(k).d===dist);atualL=meu||LOTES.find(l=>l.d===dist).id;pan2={x:0,y:0};zoom=1;cena='aerea';mod.style.display='none';painel();hud();antes=performance.now();requestAnimationFrame(quadro);}
-function fechar(){aberto=false;Campo3D.mostrar(false);el.classList.remove('fdir');Som.parar_tudo();el.style.display='none';musica.pause();salvar();window.voltarPlaneta?.(querSom)}
+function fechar(){aberto=false;MouseCam.ligar(false);Campo3D.mostrar(false);el.classList.remove('fdir');Som.parar_tudo();el.style.display='none';musica.pause();salvar();window.voltarPlaneta?.(querSom)}
 Sitio.ligar({S:()=>S,data,aviso,toast,R,lim,med,lin,pronta,abrirMod,painel});
 window.Fazenda={abrir,estado:()=>S,naTela:()=>cena==='lote'?atualL:null,nome:id=>lote(id).n,dia:passarDia,ver,iniciar,jobs:()=>S.jobs};
 })();
