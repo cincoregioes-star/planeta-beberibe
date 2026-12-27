@@ -30,3 +30,7 @@ Som de saldo insuficiente: arquivo de efeito baixado pelo autor (error-126627).
 - Mato em três fases (5%, 12% e 22% de perda); a capinadeira só pega mato pequeno e médio.
 - Depois de 3 colheitas sem calcário a safra perde 12%.
 - Em terra de sequeiro, plantar fora de janeiro a maio rende 20% menos.
+
+## Passo a passo para iniciantes
+
+`guia.js` acompanha o jogador do primeiro lote até a primeira venda: mostra o passo atual e acende o botão certo. Dá para pular, e a Ajuda (❓) tem o botão para refazer.
