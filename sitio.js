@@ -78,19 +78,25 @@ let foco=null,geo=null;
 const ORDEM=['curral','galinheiro','chiqueiro','aprisco','tanque','apiario','estufa','carnauba','farinha','castanha','queijaria','feira','serraria'];
 const GRAMA={};
 const VOZ={vaca:'vaca',boi:'vaca',galinha:'galinha',porco:'porco',cabra:'cabra',carneiro:'carneiro'};let bichoEm=0;
-function desenhar(g,W,H,t,area){const s=st(),k0=devicePixelRatio,col=area.w/k0<700?3:4,lin=Math.ceil(ORDEM.length/col);
+function desenhar(g,W,H,t,area){const s=st(),k0=devicePixelRatio,col=area.w/k0<560?3:area.w/area.h>1.35?5:4,lin=Math.ceil(ORDEM.length/col);
  const cw=area.w/col*area.zoom,ch=(area.h-8*k0)/lin*area.zoom,x0=area.w/2-cw*col/2+area.px,y0=area.topo+area.h/2-ch*lin/2+area.py;
  geo={x0,y0,cw,ch,col};
  g.fillStyle='#5f8a35';g.fillRect(0,0,W,H);
  if(typeof Som!=='undefined'&&t>bichoEm){bichoEm=t+2500+Math.random()*4000;const v=Object.keys(s.reb).filter(n=>VOZ[n]&&s.reb[n].n>0);if(v.length)Som.toca(VOZ[v[Math.random()*v.length|0]],.7)}
- const gr=A.pronta('s-grama');if(gr){const lado=Math.round(260*k0);if(GRAMA.l!==lado){const c=document.createElement('canvas');c.width=c.height=lado;c.getContext('2d').drawImage(gr,0,0,lado,lado);GRAMA.l=lado;GRAMA.p=g.createPattern(c,'repeat')}
-  g.save();g.translate(area.px,area.py);g.fillStyle=GRAMA.p;g.fillRect(-area.px,-area.py,W,H);g.restore();g.fillStyle='rgba(230,215,120,.18)';g.fillRect(0,0,W,H)}
+ const gr=A.pronta('s-grama');if(gr){const lado=Math.round(150*k0);if(GRAMA.l!==lado){const c=document.createElement('canvas');c.width=c.height=lado;c.getContext('2d').drawImage(gr,0,0,lado,lado);GRAMA.l=lado;GRAMA.p=g.createPattern(c,'repeat')}
+  g.save();g.translate(area.px,area.py);g.fillStyle=GRAMA.p;g.fillRect(-area.px,-area.py,W,H);g.restore()}
+ /* véu liso sobre o capim para as construções aparecerem */
+ g.fillStyle='rgba(118,158,72,.72)';g.fillRect(0,0,W,H);
+ /* terreiro de cada construção, com a foto de terra */
+ const terra=A.pronta('s-gradeado');if(terra&&GRAMA.lt!==k0){const L=Math.round(170*k0),c=document.createElement('canvas');c.width=c.height=L;c.getContext('2d').drawImage(terra,0,0,L,L);GRAMA.lt=k0;GRAMA.t=g.createPattern(c,'repeat')}
+ const terreiro=(cx,cy,rx,ry,sel)=>{g.beginPath();g.moveTo(cx,cy-ry);g.lineTo(cx+rx,cy);g.lineTo(cx,cy+ry);g.lineTo(cx-rx,cy);g.closePath();
+  g.fillStyle=GRAMA.t||'#a98a5c';g.fill();g.fillStyle='rgba(235,205,150,.45)';g.fill();g.lineJoin='round';g.lineWidth=(sel?5:2)*k0;g.strokeStyle=sel?'#ffd75e':'rgba(70,50,25,.55)';g.stroke()};
  /* desenha com a base em (x,y), cabendo em maxW x maxH */
  const spr=(nome,x,y,maxW,maxH,alpha=1,esp=false)=>{const i=A.pronta(nome);if(!i)return;const e=Math.min(maxW/i.naturalWidth,maxH/i.naturalHeight),w=i.naturalWidth*e,h=i.naturalHeight*e;g.save();g.globalAlpha=alpha;g.translate(x,y);if(esp)g.scale(-1,1);g.drawImage(i,-w/2,-h,w,h);g.restore()};
- ORDEM.forEach((k,idx)=>{const c=INST[k],tem=s.inst[k],a=tem?1:.62,L=x0+(idx%col)*cw,T=y0+Math.floor(idx/col)*ch,cx=L+cw/2,base=T+ch*.76;
-  g.fillStyle=k===foco?'rgba(255,220,120,.35)':'rgba(120,85,45,.28)';g.beginPath();g.ellipse(cx,T+ch*.66,cw*.44,ch*.26,0,0,7);g.fill();
-  if(k==='carnauba'){for(const[dx,dy,e]of[[-.28,-.12,.55],[.27,-.1,.58],[0,-.02,.68],[-.15,.06,.5],[.18,.08,.52]])spr('p-carnauba',cx+cw*dx,base+ch*dy,cw*.4,ch*e,a)}
-  else spr('i-'+k,cx,base,cw*.78,ch*.7,a);
+ ORDEM.forEach((k,idx)=>{const c=INST[k],tem=s.inst[k],L=x0+(idx%col)*cw,T=y0+Math.floor(idx/col)*ch,cx=L+cw/2,base=T+ch*.78;
+  terreiro(cx,T+ch*.62,cw*.47,ch*.27,k===foco);
+  if(k==='carnauba'){for(const[dx,dy,e]of[[-.28,-.12,.55],[.27,-.1,.58],[0,-.02,.68],[-.15,.06,.5],[.18,.08,.52]])spr('p-carnauba',cx+cw*dx,base+ch*dy,cw*.44,ch*(e+.08))}
+  else spr('i-'+k,cx,base,cw*.92,ch*.8);
   if(tem){const bs=Object.entries(BICHOS).filter(([n,b])=>b.casa===k&&b.tam&&s.reb[n]?.n);
    bs.forEach(([n,b],j)=>{const r=s.reb[n],q=Math.min(5,n==='tilapia'?Math.ceil(r.n/400):r.n),u=Math.min(cw,ch*1.3);
     const folha=A.pronta('a-'+n),agua=n==='tilapia',faixa=cw*.86/bs.length,meio=cx+(bs.length>1?(j-.5)*faixa:0);
@@ -103,9 +109,9 @@ function desenhar(g,W,H,t,area){const s=st(),k0=devicePixelRatio,col=area.w/k0<7
      if(folha){const fw=folha.naturalWidth/4,fh=folha.naturalHeight,qd=andando?Math.floor(t/(n==='galinha'?130:agua?150:190)+sd)%4:1,
         w=tam*1.05,h=w*fh/fw;g.save();g.translate(x,y);if(!ida)g.scale(-1,1);g.drawImage(folha,qd*fw,0,fw,fh,-w/2,-h,w,h);g.restore()}
      else spr('r-'+n,x,y,tam,tam*.8,1,!ida)}})}
-  rotulo(g,[cx,T+ch*.9],tem?c.n.split(' (')[0]:`${c.n.split(' (')[0]} · ${A.R(c.p)}`,cw)})}
-function rotulo(g,[x,y],t,cw){let f=13*devicePixelRatio;g.font=`600 ${f}px sans-serif`;let w=g.measureText(t).width+f;if(w>cw*.98){f*=cw*.98/w;g.font=`600 ${f}px sans-serif`;w=cw*.98}
- g.fillStyle='#0d1630d9';g.fillRect(x-w/2,y-f*.8,w,f*1.6);g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.fillText(t,x,y);g.textAlign='left';g.textBaseline='alphabetic'}
+  rotulo(g,[cx,T+ch*.9],tem?'✔ '+c.n.split(' (')[0]:`🔒 ${c.n.split(' (')[0]} · ${A.R(c.p)}`,cw,tem)})}
+function rotulo(g,[x,y],t,cw,meu){let f=13*devicePixelRatio;g.font=`600 ${f}px sans-serif`;let w=g.measureText(t).width+f;if(w>cw*.98){f*=cw*.98/w;g.font=`600 ${f}px sans-serif`;w=cw*.98}
+ g.fillStyle=meu?'#1f6b33':'#0d1630e6';g.fillRect(x-w/2,y-f*.8,w,f*1.6);g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.fillText(t,x,y);g.textAlign='left';g.textBaseline='alphabetic'}
 function toque(px,py){if(!geo)return;const i=Math.floor((px-geo.x0)/geo.cw),j=Math.floor((py-geo.y0)/geo.ch);if(i<0||i>=geo.col||j<0)return;const k=ORDEM[j*geo.col+i];if(k){foco=k;A.painel();const n=st().inst[k]&&Object.keys(VOZ).find(n=>BICHOS[n].casa===k&&st().reb[n]?.n);if(n&&typeof Som!=='undefined')Som.toca(k==='galinheiro'?'galo':VOZ[n],.8)}}
 
 /* ---------- painel ---------- */
