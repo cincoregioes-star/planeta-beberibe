@@ -288,7 +288,7 @@ document.head.append(css);
 const el=document.createElement('section');el.id='faz';
 el.innerHTML=`<canvas></canvas><div class="fbar"><button data-a="sair">← Planeta</button><b>🚜 Safra Beberibe</b><span id="fdin"></span><span id="fdata"></span>
 <button data-a="vel0">⏸</button><button data-a="vel1" class="on">▶</button><button data-a="vel4">⏩</button><button data-a="som">🔊</button><button data-a="cam" class="on" title="Câmera acompanha a máquina">🎥</button>
-<button data-a="aerea" title="Vista aérea">🛩️<span> Aérea</span></button><button data-a="sitio" title="Sítio">🏡<span> Sítio</span></button><button data-a="estoque" title="Estoque e feira">🧺<span> Estoque</span></button><button data-a="contratos" title="Contratos">📜<span> Contratos</span></button><button data-a="missoes" title="Missões">🏅<span> Missões</span></button><button data-a="mapa" title="Mapa das terras">📍<span> Mapa</span></button><button data-a="calendario" title="Calendário e previsão">📅<span> Calendário</span></button><button data-a="terras" title="Terras">🗺️<span> Terras</span></button><button data-a="frota" title="Máquinas e equipe">🚜<span> Máquinas e equipe</span></button><button data-a="silo" title="Silo e mercado">🌽<span> Silo e mercado</span></button><button data-a="banco" title="Banco">🏦<span> Banco</span></button><button data-a="hist" title="Relatórios">📋<span> Relatórios</span></button><button data-a="ajuda">❓</button></div>
+<button data-a="estrada" title="Dirigir pela estrada">🛣️<span> Estrada</span></button><button data-a="aerea" title="Vista aérea">🛩️<span> Aérea</span></button><button data-a="sitio" title="Sítio">🏡<span> Sítio</span></button><button data-a="estoque" title="Estoque e feira">🧺<span> Estoque</span></button><button data-a="contratos" title="Contratos">📜<span> Contratos</span></button><button data-a="missoes" title="Missões">🏅<span> Missões</span></button><button data-a="mapa" title="Mapa das terras">📍<span> Mapa</span></button><button data-a="calendario" title="Calendário e previsão">📅<span> Calendário</span></button><button data-a="terras" title="Terras">🗺️<span> Terras</span></button><button data-a="frota" title="Máquinas e equipe">🚜<span> Máquinas e equipe</span></button><button data-a="silo" title="Silo e mercado">🌽<span> Silo e mercado</span></button><button data-a="banco" title="Banco">🏦<span> Banco</span></button><button data-a="hist" title="Relatórios">📋<span> Relatórios</span></button><button data-a="ajuda">❓</button></div>
 <div id="ftoast"></div><div class="fpan"></div><div class="fmod"><div class="fcx"></div></div>`;
 document.body.append(el);
 const cv=el.querySelector('canvas'),g=cv.getContext('2d'),pan=el.querySelector('.fpan'),mod=el.querySelector('.fmod'),cx=el.querySelector('.fcx');
@@ -461,6 +461,13 @@ function loja(){const abas='<div class="fabas">'+Object.entries(CATS).map(([k,c]
 const htmlRel=r=>`<div class="flin sem"><div><b>${r.c}</b> em ${r.lote} (${r.quando}): ${r.q} t<small>Custo ${R(r.custo)} · ${Object.entries(r.f).map(([k,v])=>`${k} ${Math.round(v*100)}%`).join(' · ')}</small></div><span></span></div>`;
 function relatorio(r){abrirMod('<h3>Colheita concluída</h3>'+htmlRel(r)+'<small>Cada porcentagem abaixo de 100% mostra o que tirou produção.</small>')}
 function hud(){const{m,d,a}=data();el.querySelector('#fdin').textContent=R(S.din);el.querySelector('#fdata').textContent=`${d}/${MESES[m]}/${a} ${['☀️','🌧️','⛈️'][S.chove||0]}`}
+/* dirigir entre os distritos com o que foi comprado */
+function estrada(){mod.style.display='none';Campo3D.mostrar(false);el.classList.remove('fdir');motorAtual?.pause();
+ const ok=typeof Estrada!=="undefined"&&Estrada.abrir({distrito:dist,
+  lotes:()=>LOTES.filter(l=>S.lotes[l.id]).map(l=>({id:l.id,n:l.n,ha:l.ha,d:l.d})),
+  veiculos:()=>[...Object.keys(S.trat).map(k=>'trator'+k),...(['colG','colM','colA'].some(k=>S.frota[k]!==undefined)?['colheitadeira']:[]),...(S.frota.roca!==undefined?['rocadeira']:[])],
+  aoSair:id=>{antes=performance.now();if(id&&S.lotes[id])ver(id);else{painel();hud();sujo=true}}});
+ if(!ok)toast('Este aparelho não conseguiu abrir o modo estrada em 3D.')}
 function ver(id){cena='lote';atualL=id;dist=lote(id).d;mod.style.display='none';painel();hud();sujo=true}
 
 el.addEventListener('input',e=>{const k=e.target.dataset.vol;if(!k)return;VOL[k]=e.target.value/100;e.target.nextElementSibling.textContent=e.target.value+'%';
@@ -478,6 +485,7 @@ el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  else if(a==='som'){painelSom();tocarSom()}
  else if(a==='mudo'){querSom=!querSom;el.querySelector('[data-a="som"]').textContent=querSom?'🔊':'🔇';tocarSom();painelSom()}
  else if(a==='demo'){cena='demo';novaDemo(p);pan2={x:0,y:0};zoom=1;mod.style.display='none'}
+ else if(a==='estrada')estrada();
  else if(a==='aerea'){cena='aerea';dist=p||dist;pan2={x:0,y:0};zoom=1;mod.style.display='none'}
  else if(a==='sitio'){cena=cena==='sitio'?'aerea':'sitio';pan2={x:0,y:0};zoom=1;mod.style.display='none'}
  else if(a==='seguro'){S.seguro=!S.seguro;telas.banco()}
@@ -532,6 +540,8 @@ function somMotor(){const ok=aberto&&querSom&&vel&&mod.style.display!=='grid',j=
  if(motorAtual&&motorAtual!==a)motorAtual.pause();motorAtual=a;if(a&&a.paused&&!a.error)a.play().catch(()=>{});
  musica.volume=a&&!a.paused?VOL.musica*.45:VOL.musica}
 function quadro(t){if(!aberto)return;requestAnimationFrame(quadro);const dt=Math.min(.2,(t-antes)/1000||0);antes=t;
+ if(typeof Estrada!=="undefined"&&Estrada.ativa())return; /* na estrada o tempo da fazenda fica parado */
+
  if(mod.style.display!=='grid'&&vel){const h=colh3d();acum+=dt*vel/(h?.job?Math.max(3,T3[h.op]*h.tam*1.3/h.job.dur):S.jobs.some(j=>j.l===atualL)?3:2);if(acum>=1){acum-=1;passarDia();if(!tocando)painel();hud()}
   if(S.jobs.length)sujo=true}
  if(cena==='sitio')sujo=true;
