@@ -25,7 +25,7 @@ function parar_tudo(){Object.keys(lacos).forEach(parar)}
 setInterval(()=>{const a=performance.now();for(const k in lacos)if(a-lacos[k].t>1500)parar(k)},300);
 /* motor do veículo: rotação sobe com a velocidade e com o acelerador */
 const MOTOR={picape:['motor-picape',1],trator1:['motor-trator',1.12],trator2:['motor-trator',1],trator3:['motor-trator',.86],colheitadeira:['motor-colheitadeira',1],rocadeira:['motor-rocadeira',1],
- sedan:['motor-carro',1.05],compacto:['motor-carro',1.2],van:['motor-caminhao',1.25],kombi:['motor-carro',.85],buggy:['motor-picape',1.2],caminhao:['motor-caminhao',.9]};
+ picape_t:['motor-picape',.95],picape_4:['motor-picape',.85],picape_l:['motor-picape',1.12],sedan:['motor-carro',1.05],compacto:['motor-carro',1.2],van:['motor-caminhao',1.25],kombi:['motor-carro',.85],buggy:['motor-picape',1.2],caminhao:['motor-caminhao',.9]};
 function motor(tipo,forca,volume=1){const m=MOTOR[tipo];if(!m)return parar('motor');const f=Math.max(0,Math.min(1,forca));laco('motor',m[0],(.45+.55*f)*volume,m[1]*(.82+.6*f))}
 /* clique em qualquer botão do jogo */
 addEventListener('pointerdown',()=>{ligar();if(ctx)['clique','engate','batida','batidinha'].forEach(carregar)},{once:true,capture:true});

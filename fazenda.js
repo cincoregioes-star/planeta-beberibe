@@ -288,6 +288,7 @@ document.head.append(css);
 const el=document.createElement('section');el.id='faz';
 el.innerHTML=`<canvas></canvas><div class="fbar"><button data-a="sair">← Planeta</button><b>🚜 Safra Beberibe</b><span id="fdin"></span><span id="fdata"></span>
 <button data-a="vel0">⏸</button><button data-a="vel1" class="on">▶</button><button data-a="vel4">⏩</button><button data-a="som">🔊</button><button data-a="cam" class="on" title="Câmera acompanha a máquina">🎥</button>
+<button data-a="concessionaria" title="Loja de máquinas e caminhonetes">🏬<span> Concessionária</span></button>
 <button data-a="estrada" title="Dirigir pela estrada">🛣️<span> Estrada</span></button><button data-a="aerea" title="Vista aérea">🛩️<span> Aérea</span></button><button data-a="sitio" title="Sítio">🏡<span> Sítio</span></button><button data-a="estoque" title="Estoque e feira">🧺<span> Estoque</span></button><button data-a="contratos" title="Contratos">📜<span> Contratos</span></button><button data-a="missoes" title="Missões">🏅<span> Missões</span></button><button data-a="mapa" title="Mapa das terras">📍<span> Mapa</span></button><button data-a="calendario" title="Calendário e previsão">📅<span> Calendário</span></button><button data-a="terras" title="Terras">🗺️<span> Terras</span></button><button data-a="frota" title="Máquinas e equipe">🚜<span> Máquinas e equipe</span></button><button data-a="silo" title="Silo e mercado">🌽<span> Silo e mercado</span></button><button data-a="banco" title="Banco">🏦<span> Banco</span></button><button data-a="hist" title="Relatórios">📋<span> Relatórios</span></button><button data-a="ajuda">❓</button></div>
 <div id="ftoast"></div><div class="fpan"></div><div class="fmod"><div class="fcx"></div></div>`;
 document.body.append(el);
@@ -455,7 +456,7 @@ function loja(){const abas='<div class="fabas">'+Object.entries(CATS).map(([k,c]
  const fichas=trat?[['Classe',k],['Preço',R(m.preco)]]:[['Preço',R(m.preco)],['Aluguel',m.alug?R(m.alug)+'/ha':'—'],['Trabalho',m.vel?m.vel+' ha/dia':'leva a safra'],['Diesel',m.L+' L/ha'],['Trator',m.trator?'classe '+m.trator+' ou maior':'não precisa']];
  if(meu&&!trat)fichas.push(['Conservação',Math.round(S.frota[k])+'%']);
  h+=`<div class="fdest"><img src="faz/m${m.m}.webp" alt=""><div><b>${m.n}</b>${fichas.map(([a,b])=>`<p><span>${a}</span>${b}</p>`).join('')}<div class="ops">`+
-  (meu&&(trat||tipoRua(k))?`<button data-a="patio:${trat?'trator'+k:tipoRua(k)}">🅿️ Retirar no pátio e dirigir</button>`:'')+(trat?(meu?`✔ seu <button data-a="vtrat:${k}">Vender ${R(m.preco*.6)}</button>`:`<button data-a="trat:${k}">Comprar</button>`):(meu?`<button data-a="consertar:${k}">Revisar ${R(m.preco*(100-S.frota[k])/100*.12)}</button><button data-a="vender:${k}">Vender</button>`:`<button data-a="maq:${k}">Comprar</button>`))+'</div></div></div>';
+  (trat||tipoRua(k)?'<button data-a="concessionaria">🏬 Ver na concessionária (3D)</button>':'')+(meu&&(trat||tipoRua(k))?`<button data-a="patio:${trat?'trator'+k:tipoRua(k)}">🅿️ Retirar no pátio e dirigir</button>`:'')+(trat?(meu?`✔ seu <button data-a="vtrat:${k}">Vender ${R(m.preco*.6)}</button>`:`<button data-a="trat:${k}">Comprar</button>`):(meu?`<button data-a="consertar:${k}">Revisar ${R(m.preco*(100-S.frota[k])/100*.12)}</button><button data-a="vender:${k}">Vender</button>`:`<button data-a="maq:${k}">Comprar</button>`))+'</div></div></div>';
  if(k==='colG'||k==='colM'){h+='<h4>Configurar: rodado</h4>'+lin(null,S.esteira[k]?'Esteiras':'Pneus',S.esteira[k]?'Não compactam solo molhado.':'Em solo molhado, compactam a terra na colheita.',
    S.esteira[k]?'✔ esteiras':meu?`<button data-a="esteira:${k}">Trocar por esteiras ${R(ESTEIRA)}</button>`:'compre a máquina primeiro')}
  if(k==='colG'||k==='colM'||k==='colA'){h+='<h4>Plataformas de corte (compradas à parte)</h4>'+Object.entries(PLAT).filter(([p])=>(k==='colA')===(p==='arroz')).map(([p,x])=>lin(null,x.n,R(x.preco),S.plat[p]?'✔ sua':`<button data-a="plat:${p}">Comprar</button>`)).join('')}
@@ -464,12 +465,31 @@ function loja(){const abas='<div class="fabas">'+Object.entries(CATS).map(([k,c]
 const htmlRel=r=>`<div class="flin sem"><div><b>${r.c}</b> em ${r.lote} (${r.quando}): ${r.q} t<small>Custo ${R(r.custo)} · ${Object.entries(r.f).map(([k,v])=>`${k} ${Math.round(v*100)}%`).join(' · ')}</small></div><span></span></div>`;
 function relatorio(r){abrirMod('<h3>Colheita concluída</h3>'+htmlRel(r)+'<small>Cada porcentagem abaixo de 100% mostra o que tirou produção.</small>')}
 function hud(){const{m,d,a}=data();el.querySelector('#fdin').textContent=R(S.din);el.querySelector('#fdata').textContent=`${d}/${MESES[m]}/${a} ${['☀️','🌧️','⛈️'][S.chove||0]}`}
+/* loja da concessionária: o que se compra aqui sai rodando do pátio */
+const CARROS={picape_t:{n:'Caminhonete Sertão 4x2',p:95000,f:[['Uso','Lida diária'],['Velocidade','boa'],['Na terra','regular']]},
+ picape_4:{n:'Caminhonete Jangada 4x4',p:145000,f:[['Uso','Estrada de terra e roça'],['Velocidade','boa'],['Na terra','a melhor']]},
+ picape_l:{n:'Caminhonete Falésia Top',p:210000,f:[['Uso','Passeio e trabalho'],['Velocidade','a maior'],['Na terra','boa']]},
+ kombi:{n:'Kombi',p:45000,f:[['Uso','Feira e entregas']]},buggy:{n:'Buggy',p:38000,f:[['Uso','Praias e passeio']]},
+ van:{n:'Van',p:120000,f:[['Uso','Transporte da equipe']]},caminhao:{n:'Caminhão de entregas',p:260000,f:[['Uso','Cargas pesadas']]}};
+const COLH=['colG','colM','colA'];
+function itensLoja(){const l=Object.entries(CARROS).map(([k,c])=>({id:'c:'+k,aba:'carros',tipo:k,nome:c.n,preco:c.p,ficha:c.f,meu:!!(S.carros||{})[k]}));
+ for(const[p,t]of Object.entries(TRATORES))l.push({id:'t:'+p,aba:'tratores',tipo:'trator'+p,nome:t.n,preco:t.preco,ficha:[['Classe',p],['Puxa implementos','até classe '+p]],meu:S.trat[p]!==undefined});
+ for(const k of[...COLH,'roca']){const m=MAQ[k];if(m)l.push({id:'m:'+k,aba:'colheita',tipo:tipoRua(k),nome:m.n,preco:m.preco,ficha:[['Trabalho',m.vel?m.vel+' ha/dia':'leva a safra'],['Diesel',m.L+' L/ha']],meu:S.frota[k]!==undefined})}
+ return l}
+function concessionaria(daEstrada){const veio=()=>daEstrada&&Estrada.ativa();
+ const ok=typeof Loja!=='undefined'&&Loja.abrir({itens:itensLoja,saldo:()=>S.din,
+  comprar:id=>{const it=itensLoja().find(i=>i.id===id);if(!it||it.meu)return false;if(S.din<it.preco){toast('Dinheiro insuficiente.');return false}S.din-=it.preco;const[c,k]=id.split(':');
+   if(c==='c')(S.carros??={})[k]=100;else if(c==='t')S.trat[k]=100;else S.frota[k]=100;Som.toca('comprar');salvar();hud();toast(`Compra feita: ${it.nome}. Está no pátio.`);return true},
+  retirar:id=>{const it=itensLoja().find(i=>i.id===id);if(!it)return;if(it.tipo.startsWith('trator'))tratorSel=it.tipo.slice(6);if(veio())Estrada.retirar(it.tipo);else estrada(it.tipo)},
+  implementos:()=>{if(veio())Estrada.sair();lojaCat='solo';lojaSel=null;loja()},
+  sair:()=>{hud();sujo=true}});
+ if(!ok)toast('Este aparelho não conseguiu abrir a loja em 3D.')}
 /* dirigir entre os distritos com o que foi comprado */
 function estrada(patio){mod.style.display='none';Campo3D.mostrar(false);el.classList.remove('fdir');Som.parar_tudo();
  const ok=typeof Estrada!=="undefined"&&Estrada.abrir({distrito:dist,patio,
   lotes:()=>LOTES.filter(l=>S.lotes[l.id]).map(l=>({id:l.id,n:l.n,ha:l.ha,d:l.d})),
-  veiculos:()=>[...Object.keys(S.trat).map(k=>'trator'+k),...(['colG','colM','colA'].some(k=>S.frota[k]!==undefined)?['colheitadeira']:[]),...(S.frota.roca!==undefined?['rocadeira']:[])],
-  chove:()=>S.chove||0,
+  veiculos:()=>[...Object.keys(S.trat).map(k=>'trator'+k),...(['colG','colM','colA'].some(k=>S.frota[k]!==undefined)?['colheitadeira']:[]),...(S.frota.roca!==undefined?['rocadeira']:[]),...Object.keys(S.carros||{})],
+  chove:()=>S.chove||0,loja:()=>concessionaria(true),
   aoSair:(id,tipo)=>{antes=performance.now();if(/^trator\d/.test(tipo||''))tratorSel=tipo.slice(6);if(id&&S.lotes[id])ver(id);else{painel();hud();sujo=true}}});
  if(!ok)toast('Este aparelho não conseguiu abrir o modo estrada em 3D.')}
 function ver(id){cena='lote';atualL=id;dist=lote(id).d;mod.style.display='none';painel();hud();sujo=true}
@@ -489,7 +509,7 @@ el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  else if(a==='som'){painelSom();tocarSom()}
  else if(a==='mudo'){querSom=!querSom;el.querySelector('[data-a="som"]').textContent=querSom?'🔊':'🔇';tocarSom();painelSom()}
  else if(a==='demo'){cena='demo';novaDemo(p);pan2={x:0,y:0};zoom=1;mod.style.display='none'}
- else if(a==='estrada')estrada();
+ else if(a==='estrada')estrada();else if(a==='concessionaria'){mod.style.display='none';concessionaria()}
  else if(a==='aerea'){cena='aerea';dist=p||dist;pan2={x:0,y:0};zoom=1;mod.style.display='none'}
  else if(a==='sitio'){cena=cena==='sitio'?'aerea':'sitio';pan2={x:0,y:0};zoom=1;mod.style.display='none'}
  else if(a==='seguro'){S.seguro=!S.seguro;telas.banco()}

@@ -1,6 +1,6 @@
 /* Modo estrada: os distritos de Beberibe ligados por estradas de mão dupla, com trânsito, trem e pontos turísticos. */
 const Estrada=(()=>{
-const T=window.THREE;if(!T||!T.GLTFLoader)return{abrir(){return false},ativa:()=>false};
+const T=window.THREE;if(!T||!T.GLTFLoader)return{abrir(){return false},ativa:()=>false,peca:async()=>null};
 const PI=Math.PI,lim=(v,a,b)=>Math.min(b,Math.max(a,v)),dif=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b)),dist2=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 const K=3.2,M=(x,y)=>[(x-500)*K,(y-430)*K]; /* coordenadas do mapa do planeta → mundo (norte = z negativo) */
 const RUA=10;
@@ -89,10 +89,10 @@ function rotulo(txt,x,y,z,larg,cor){const c=document.createElement('canvas');c.w
 /* concessionária com o pátio onde se retira o veículo */
 function montarPatio(){const[x,z]=patio.q,h=patio.rumo,em=(lado,frente)=>[x+Math.cos(h)*lado+Math.sin(h)*frente,z-Math.sin(h)*lado+Math.cos(h)*frente];
  const chao=new T.Mesh(new T.PlaneGeometry(36,30),new T.MeshLambertMaterial({color:0x34363a}));chao.rotation.set(-PI/2,0,h);chao.position.set(x,.06,z);cena.add(chao);
- const[lx,lz]=em(0,-22);C('celeiro').then(m=>{if(!m)return;const c=m.clone(true);c.scale.setScalar(.85);solidoDe(c,lx,lz,h);c.position.set(lx,0,lz);c.rotation.y=h;cena.add(c)});
- rotulo('Concessionária · Pátio',lx,14,lz,17,'#a4501a');
+ const[lx,lz]=em(0,-24);E('mercearia').then(m=>{if(!m)return;const c=m.clone(true);c.scale.multiplyScalar(1.7);solidoDe(c,lx,lz,h);c.position.set(lx,0,lz);c.rotation.y=h;cena.add(c)});
+ rotulo('CONCESSIONÁRIA BEBERIBE',lx,17,lz,22,'#a4501a');rotulo('Máquinas e caminhonetes',lx,13.6,lz,15,'#1b2747');
  /* máquinas em exposição nas laterais */
- [['trator1',-13,-5],['trator2',-13,6],['trator3',13,-5],['colheitadeira',13,8]].forEach(([tipo,l,f])=>{const v=veiculo(tipo),[px,pz]=em(l,f);v.g.position.set(px,0,pz);v.g.rotation.y=h;solidos.push(caixa(px,pz,h,tipo==='colheitadeira'?5:2.6,tipo==='colheitadeira'?3:1.4))})}
+ [['trator1',-13,-5],['trator2',-13,5],['picape_t',-13,13],['picape_4',13,13],['picape_l',13,5],['trator3',13,-5],['colheitadeira',23,4]].forEach(([tipo,l,f])=>{const v=veiculo(tipo),[px,pz]=em(l,f);v.g.position.set(px,0,pz);v.g.rotation.y=h;solidos.push(caixa(px,pz,h,tipo==='colheitadeira'?5:2.6,tipo==='colheitadeira'?3:1.4))})}
 
 function montar(){
  ren=new T.WebGLRenderer({canvas:cv,antialias:true});ren.outputEncoding=T.sRGBEncoding;ren.setPixelRatio(Math.min(devicePixelRatio,1.5));
@@ -177,11 +177,16 @@ const TIPOS={
  rocadeira:{n:'Roçadeira',max:7,fora:5,wb:2.1,olho:[2.3,0],cam:11,cabine:false,esc:1.9,dar:()=>C('rocadeira')}};
 for(const[k,n,wb]of[['sedan','Sedã',2.8],['compacto','Carro compacto',2.3],['van','Van',3],['kombi','Kombi',2.6],['buggy','Buggy',2.2],['caminhao','Caminhão de entregas',3.9]])TIPOS[k]={n,max:28,fora:12,wb,olho:[2,.4],cam:13,cabine:false,dar:()=>E(k)};
 for(const[k,h,f]of[['sedan',1.8,.4],['compacto',1.75,.3],['van',2.2,1.5],['kombi',2.25,1.4],['buggy',1.75,0],['caminhao',3.2,1.9]])TIPOS[k].olho=[h,f];
+/* caminhonetes à venda: mesmo modelo, cores e desempenho diferentes */
+for(const[k,n,tinta,max,fora]of[['picape_t','Caminhonete Sertão 4x2',0xc0392b,28,13],['picape_4','Caminhonete Jangada 4x4',0x2563c9,30,21],['picape_l','Caminhonete Falésia Top',0x23262d,36,18]])TIPOS[k]={...TIPOS.picape,n,tinta,max,fora};
+function colorir(m,cor){m.traverse(o=>{if(o.isMesh&&!/wheel|window|glass/.test(o.name)){o.material=o.material.clone();o.material.color=new T.Color(cor)}})}
+/* cópia solta do modelo, para o salão da concessionária */
+async function peca(tipo){const t=TIPOS[tipo],base=t&&await t.dar();if(!base)return null;const m=base.clone(true);if(t.cor)pintar(m,FROTA[t.cor]);m.scale.setScalar(t.esc||1);if(t.tinta!==undefined)colorir(m,t.tinta);return m}
 function veiculo(tipo,cor){const t=TIPOS[tipo],g=new T.Group(),sombra=new T.Mesh(new T.CircleGeometry(1,20),new T.MeshBasicMaterial({color:0,transparent:true,opacity:.22,depthWrite:false}));
  sombra.rotation.x=-PI/2;sombra.scale.set(1.6,3,1);sombra.position.y=.12;g.add(sombra);cena.add(g);
  const v={g,t,tipo,rodas:[],vidro:null,dim:{hl:2.6,hw:1.1,cx:0,cz:0}};
  t.dar().then(base=>{if(!base)return;const m=base.clone(true);if(t.cor)pintar(m,FROTA[t.cor]);m.scale.setScalar(t.esc||1);m.position.x=t.dx||0;m.position.y=.08;
-  if(cor!==undefined)m.traverse(o=>{if(o.isMesh&&!/wheel|window|glass/.test(o.name)){o.material=o.material.clone();o.material.color=new T.Color(cor)}});
+  const tinta=cor!==undefined?cor:t.tinta;if(tinta!==undefined)colorir(m,tinta);
   {const b=new T.Box3().setFromObject(m),tam=b.getSize(new T.Vector3()),c=b.getCenter(new T.Vector3());v.dim={hl:tam.z/2*.95,hw:tam.x/2*.92,cx:c.x,cz:c.z}}
   m.traverse(o=>{if(/wheel_/.test(o.name)){o.rotation.order='YXZ';v.rodas.push(o)}if(/windows|cab_glass/.test(o.name))v.vidro=o});g.add(m)});
  return v}
@@ -189,7 +194,7 @@ const girar=(v,ds)=>v.rodas.forEach(o=>o.rotation.x+=ds/.6);
 
 /* ---------- jogador, trânsito, trem ---------- */
 const rotores=[],solidos=[];let pool=null,preso=0;
-let jaFreou=false,modoEu=false,passados=new Set(),trovaoEm=0,bichoEm=0,tremAntes=false,paradoAntes=false;
+let convite=true,jaFreou=false,modoEu=false,passados=new Set(),trovaoEm=0,bichoEm=0,tremAntes=false,paradoAntes=false;
 let eu=null,pos=[0,0],rumo=0,vel=0,leme=0,camera=0,olhar=null,auto=true,rota=null,iRota=0,destino=null,farol,transito=[],trem=null,espera=6,navio,aviso='',avisoT=0,perto1=null;
 const tecla={};
 try{camera=+localStorage.getItem('safra-cam')===1?1:0}catch(e){}
@@ -221,6 +226,10 @@ function irPara(d){destino=d;const c=caminho(perto(pos),d.no);rota=faixa(c);iRot
 function chegar(){const d=destino;rota=null;destino=null;farol.visible=false;vel=0;
  if(d.lote){mostrarCartao(`<b>Você chegou: ${d.lote.n}</b><p>${d.lote.ha} ha em ${d.d.nome}.</p><button data-e="trabalhar:${d.lote.id}">🌾 Trabalhar neste talhão</button>`,true)}
  else dizer('Você chegou: '+d.nome)}
+/* perto da loja aparece o convite para entrar */
+function naLoja(){const perto=Math.hypot(pos[0]-patio.q[0],pos[1]-patio.q[1])<26&&Math.abs(vel)<4;
+ if(perto&&!convite&&!cartaoPreso){convite=true;mostrarCartao('<b>🏬 Concessionária Beberibe</b><p>Tratores, colheitadeiras e caminhonetes.</p><button data-e="loja">🛒 Entrar na loja</button>',true)}
+ else if(!perto&&convite){convite=false;cartao.style.display='none';cartaoPreso=false}}
 const dizer=t=>{aviso=t;avisoT=performance.now()};
 
 function andar(dt){
@@ -311,9 +320,10 @@ const painelFechar=()=>{painel.style.display='none'};
 /* o painel começa abaixo dos botões de cima, mesmo quando eles ocupam duas linhas */
 function abaixo(){const b=el.querySelector('[data-e="sair"]').parentElement,y=b.offsetTop+b.offsetHeight+6;painel.style.top=y+'px';painel.style.maxHeight=`calc(100% - ${y+86}px)`}
 function mostrarCartao(h,preso){cartao.innerHTML=h+(preso?' <button data-e="fechar">Fechar</button>':'');cartao.style.display='block';cartaoPreso=preso}
-const todos=()=>[{id:'c:patio',nome:'Pátio da concessionária',...patio},...op.lotes().map(l=>({id:'l:'+l.id,nome:l.n,lote:l,...fazendas[l.d]})),...DISTRITOS.map(d=>({id:'f:'+d.id,nome:'Fazenda de '+d.nome,...fazendas[d.id]})),...pontos.map(p=>({...p,id:'p:'+p.id}))];
+const todos=()=>[{id:'c:patio',nome:'Concessionária Beberibe',...patio},...op.lotes().map(l=>({id:'l:'+l.id,nome:l.n,lote:l,...fazendas[l.d]})),...DISTRITOS.map(d=>({id:'f:'+d.id,nome:'Fazenda de '+d.nome,...fazendas[d.id]})),...pontos.map(p=>({...p,id:'p:'+p.id}))];
 function acao(c,p){
  if(c==='sair')return fechar();
+ if(c==='loja'){painelFechar();for(const k in tecla)tecla[k]=0;vel=0;auto=false;rota=null;destino=null;farol.visible=false;Som.parar_tudo();return op.loja()}
  if(c==='buzina')return Som.toca(/^(trator|colhe|roca|caminhao|van)/.test(eu.tipo)?'buzina-grave':'buzina');
  if(c==='cam'){camera=1-camera;try{localStorage.setItem('safra-cam',camera)}catch(e){}olhar=null}
  else if(c==='auto'){if(auto&&rota){auto=false}else if(rota){auto=true;const c2=caminho(perto(pos),destino.no);rota=faixa(c2);iRota=0}else auto=!auto;vel=lim(vel,-5,8);if(!rota&&auto){auto=false;acao('destinos')}}
@@ -321,7 +331,7 @@ function acao(c,p){
  else if(c==='trabalhar'){fechar(p)}
  else if(c==='destinos'){if(painel.style.display==='block')return painelFechar();const l=op.lotes();
   painel.innerHTML=`<b>Para onde?</b><div class="op" style="margin-top:8px"><button data-e="modo:eu" class="${modoEu?'on':''}">🕹️ Eu dirijo</button><button data-e="modo:auto" class="${modoEu?'':'on'}">🤖 Piloto leva</button></div><h4>Minhas terras</h4><div class="op">${l.length?l.map(x=>`<button data-e="ir:l:${x.id}">${x.n} · ${x.ha} ha</button>`).join(''):'<span>Você ainda não comprou terra. Compre na vista aérea.</span>'}</div>`+
-   '<h4>Concessionária</h4><div class="op"><button data-e="ir:c:patio">🅿️ Pátio da concessionária</button></div>'+
+   '<h4>Concessionária</h4><div class="op"><button data-e="loja">🛒 Abrir a loja</button><button data-e="ir:c:patio">🚗 Ir até a loja</button></div>'+
    DISTRITOS.map(d=>`<h4>${d.nome}</h4><div class="op"><button data-e="ir:f:${d.id}">🏡 Fazenda</button>${pontos.filter(x=>x.d===d).map(x=>`<button data-e="ir:p:${x.id}">${x.nome}</button>`).join('')}</div>`).join('');painel.style.display='block';painel.scrollTop=0;abaixo()}
  else if(c==='veiculos'){if(painel.style.display==='block')return painelFechar();
   painel.innerHTML=`<b>Qual veículo?</b><div class="op" style="margin-top:8px">${['picape',...op.veiculos()].map(k=>`<button data-e="pegar:${k}" class="${eu.tipo===k?'on':''}">${TIPOS[k].n}</button>`).join('')}</div><p>Aparecem a picape e o que você comprou em 🚜 Máquinas e equipe.</p>`;painel.style.display='block';abaixo()}
@@ -366,7 +376,8 @@ function sons(){
 let nq=0;
 function quadro(agora){if(!aberta)return;requestAnimationFrame(quadro);const dt=Math.min(.1,(agora-antes)/1000||0);antes=agora;
  const W=el.clientWidth,H=el.clientHeight;if(cv._w!==W||cv._h!==H){ren.setSize(W,H,false);cv._w=W;cv._h=H;cam.aspect=W/H;cam.updateProjectionMatrix()}
- andar(dt);outros(dt);
+ if(typeof Loja!=='undefined'&&Loja.ativa())return; /* dentro da loja a estrada espera */
+ andar(dt);outros(dt);naLoja();
  const t=eu.t,[x,z]=pos,fx=Math.sin(rumo),fz=Math.cos(rumo);
  if(camera===1){const[h,f]=t.olho;if(eu.vidro)eu.vidro.visible=false;cam.position.set(x+fx*f,h,z+fz*f);cam.lookAt(x+fx*(f+20),h-1.6,z+fz*(f+20))}
  else{if(eu.vidro)eu.vidro.visible=true;olhar=olhar===null?rumo:olhar+dif(rumo,olhar)*Math.min(1,dt*3.5);let d=t.cam,alt=d*.42;for(let k=0;k<8&&solidos.some(c=>entrou(caixa(x-Math.sin(olhar)*d,z-Math.cos(olhar)*d,0,1.5,1.5),c)>0);k++){d*=.82;alt+=1.6} /* não deixa a câmera entrar numa casa */
@@ -393,9 +404,12 @@ function abrir(o){op=o;if(!el)interface_();
  if(!pronta){try{montar()}catch(e){console.error(e);el.style.display='none';return false}eu=veiculo('picape')}
  if(!['picape',...op.veiculos()].includes(eu.tipo)){cena.remove(eu.g);eu=veiculo('picape')}
  const f=fazendas[op.distrito]||fazendas.sede,c=faixa(caminho(f.no,nos[f.no].v[0]));pos=c[0].slice();rumo=Math.atan2(c[1][0]-c[0][0],c[1][1]-c[0][1]);
+ convite=true;cartao&&(cartao.style.display='none');cartaoPreso=false;
  if(op.patio){cena.remove(eu.g);eu=veiculo(op.patio);pos=patio.q.slice();rumo=patio.rumo;modoEu=true;Som.toca('engate');dizer('Veículo retirado. Escolha a terra e dirija até lá.')}
  vel=0;leme=0;rota=null;destino=null;farol.visible=false;olhar=null;auto=false;perto1=null;cartao.style.display='none';cartaoPreso=false;painelFechar();
  aberta=true;antes=performance.now();requestAnimationFrame(quadro);acao('destinos');return true}
 function fechar(lote){aberta=false;el.style.display='none';for(const k in tecla)tecla[k]=0;Som.parar_tudo();op.aoSair(lote,eu&&eu.tipo)}
-return{abrir,ativa:()=>aberta,estado:()=>({estacao:(()=>{const v=trilhoC.getPointAt(estacaoS/trilhoL),t=trilhoC.getTangentAt(estacaoS/trilhoL);return{p:[v.x,v.z],h:Math.atan2(t.x,t.z)}})(),pos,rumo,vel,auto,rota,destino,trem,transito,pontos,fazendas,cruzamentos,nos,eu,set(o){if(o.pos)pos=o.pos;if(o.rumo!==undefined){rumo=o.rumo;olhar=null}if(o.cartao)cartaoPreso=true;if(o.vel!==undefined)vel=o.vel;if(o.espera!==undefined)espera=o.espera}})};
+/* retira no pátio um veículo comprado enquanto a estrada está aberta */
+function retirar(tipo){cena.remove(eu.g);eu=veiculo(tipo);pos=patio.q.slice();rumo=patio.rumo;vel=0;leme=0;auto=false;rota=null;destino=null;farol.visible=false;modoEu=true;convite=true;cartao.style.display='none';cartaoPreso=false;Som.toca('engate');dizer('Veículo retirado. Escolha o destino em 📍.')}
+return{abrir,peca,retirar,sair:()=>fechar(),ativa:()=>aberta,estado:()=>({estacao:(()=>{const v=trilhoC.getPointAt(estacaoS/trilhoL),t=trilhoC.getTangentAt(estacaoS/trilhoL);return{p:[v.x,v.z],h:Math.atan2(t.x,t.z)}})(),pos,rumo,vel,auto,rota,destino,trem,transito,pontos,fazendas,cruzamentos,nos,eu,set(o){if(o.pos)pos=o.pos;if(o.rumo!==undefined){rumo=o.rumo;olhar=null}if(o.cartao)cartaoPreso=true;if(o.vel!==undefined)vel=o.vel;if(o.espera!==undefined)espera=o.espera}})};
 })();

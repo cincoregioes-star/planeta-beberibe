@@ -13,3 +13,7 @@ Sirva a pasta por um servidor web (GitHub Pages ou `python3 -m http.server`) e a
 - Three.js e GLTFLoader (licença MIT).
 
 Sons de trem, buzinas, chuva, trovão e animais: Mixkit (Mixkit License). Sino: Kenney (CC0).
+
+## Concessionária
+
+Loja de tratores, colheitadeiras e caminhonetes em 3D (botão 🏬 Concessionária). A loja também existe no mapa da sede: dá para ir dirigindo até ela e entrar.
