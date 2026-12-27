@@ -16,8 +16,8 @@ const INST={
  queijaria:{n:'Queijaria',p:32000,x:.2,y:.66,w:2.4},
  feira:{n:'Barraca de feira',p:5000,x:.82,y:.64,w:1.9},
  serraria:{n:'Serraria',p:60000,x:.5,y:.95,w:2.6},
- estabulo:{n:'Estábulo',p:30000,img:'i-aprisco'},
- bufaleira:{n:'Curral de búfalos',p:38000,img:'i-curral'}};
+ estabulo:{n:'Estábulo',p:30000},
+ bufaleira:{n:'Curral de búfalos',p:38000}};
 /* os locais de criação existem em cada fazenda; o beneficiamento é um só */
 const CRIACAO=['curral','bufaleira','estabulo','aprisco','galinheiro','chiqueiro','tanque','apiario'];
 /* casas com cama de palha produzem esterco (kg por animal por dia) */
@@ -34,7 +34,7 @@ const BICHOS={
  abelha:{n:'Colmeia',casa:'apiario',cap:40,p:350,come:0,prod:['mel',.09],tam:0},
  ovelha:{n:'Ovelha de lã',casa:'aprisco',cap:40,p:520,come:1.1,prod:['la',.05],tam:.6},
  bufalo:{n:'Búfala leiteira',casa:'bufaleira',cap:20,p:7500,come:9,prod:['bufala',7],tam:1},
- cavalo:{n:'Cavalo',casa:'estabulo',cap:8,p:5500,come:9,tam:1}};
+ cavalo:{n:'Cavalo',casa:'estabulo',cap:8,p:5500,come:9,tam:1.05}};
 const PRODS={la:{n:'Lã',u:'kg',p:18},bufala:{n:'Leite de búfala',u:'L',p:4.8,img:'q-leite'},esterco:{n:'Esterco curtido',u:'kg',p:.3,img:'s-gradeado'},leite:{n:'Leite',u:'L',p:2.6},ovos:{n:'Ovos',u:'un',p:.75},queijo:{n:'Queijo coalho',u:'kg',p:42},
  castanha:{n:'Amêndoa de castanha',u:'kg',p:55},farinha:{n:'Farinha',u:'kg',p:6},mel:{n:'Mel',u:'kg',p:30},cera:{n:'Cera de carnaúba',u:'kg',p:38},madeira:{n:'Tábua de eucalipto',u:'m³',p:480,img:'i-serraria'},
  tomate:{n:'Tomate',u:'kg',p:5,img:'p-tomate'},pimentao:{n:'Pimentão',u:'kg',p:7,img:'p-pimentao'},alface:{n:'Alface',u:'un',p:2.5,img:'p-alface'}};
@@ -113,9 +113,9 @@ function desenhar(g,W,H,t,area){const s=st(),F=fazenda(),k0=devicePixelRatio,col
   terreiro(cx,T+ch*.62,cw*.47,ch*.27,k===foco);
   if(k==='carnauba'){for(const[dx,dy,e]of[[-.28,-.12,.55],[.27,-.1,.58],[0,-.02,.68],[-.15,.06,.5],[.18,.08,.52]])spr('p-carnauba',cx+cw*dx,base+ch*dy,cw*.44,ch*(e+.08))}
   else spr(c.img||'i-'+k,cx,base,cw*.92,ch*.8);
-  if(meu){const bs=Object.entries(BICHOS).filter(([n,b])=>b.casa===k&&b.tam&&n!=='cavalo'&&F.reb[n]?.n);
+  if(meu){const bs=Object.entries(BICHOS).filter(([n,b])=>b.casa===k&&b.tam&&F.reb[n]?.n);
    bs.forEach(([n,b],j)=>{const r=F.reb[n],q=Math.min(5,n==='tilapia'?Math.ceil(r.n/400):r.n),u=Math.min(cw,ch*1.3);
-    const folha=A.pronta(n==='bufalo'?'a-vaca':n==='ovelha'?'a-carneiro':'a-'+n),agua=n==='tilapia',faixa=cw*.86/bs.length,meio=cx+(bs.length>1?(j-.5)*faixa:0);
+    const folha=A.pronta(n==='ovelha'?'a-carneiro':'a-'+n),agua=n==='tilapia',faixa=cw*.86/bs.length,meio=cx+(bs.length>1?(j-.5)*faixa:0);
     for(let i=0;i<q;i++){const sd=idx*7+j*3+i+1,tam=u*b.tam*(agua?.45:.34);
      /* vai e volta: anda, para um pouco e retorna */
      const vel=agua?.00009:.00007*(1+(sd%3)*.18),ciclo=((t*vel+sd*.618)%2+2)%2,ida=ciclo<1,p=ida?ciclo:ciclo-1,
@@ -123,8 +123,8 @@ function desenhar(g,W,H,t,area){const s=st(),F=fazenda(),k0=devicePixelRatio,col
       larg=agua?cw*.3:Math.max(0,faixa-tam*.9),x=(agua?cx:meio)-larg/2+onda*larg,
       y=agua?T+ch*(.34+.035*(sd%3))+Math.sin(t/900+sd)*ch*.012:T+ch*(.79+.045*(sd%3));
      if(folha){const fw=folha.naturalWidth/4,fh=folha.naturalHeight,qd=andando?Math.floor(t/(n==='galinha'?130:agua?150:190)+sd)%4:1,
-        w=tam*1.05,h=w*fh/fw;g.save();if(n==='bufalo')g.filter='brightness(.35)';g.translate(x,y);if(!ida)g.scale(-1,1);g.drawImage(folha,qd*fw,0,fw,fh,-w/2,-h,w,h);g.restore()}
-     else spr('r-'+(n==='bufalo'?'vaca':n==='ovelha'?'carneiro':n),x,y,tam,tam*.8,1,!ida)}})}
+        w=tam*1.05,h=w*fh/fw;g.save();g.translate(x,y);if(!ida)g.scale(-1,1);g.drawImage(folha,qd*fw,0,fw,fh,-w/2,-h,w,h);g.restore()}
+     else if(n!=='bufalo'&&n!=='cavalo')spr('r-'+(n==='ovelha'?'carneiro':n),x,y,tam,tam*.8,1,!ida)}})}
   rotulo(g,[cx,T+ch*.9],meu?'✔ '+c.n.split(' (')[0]:`🔒 ${c.n.split(' (')[0]} · ${A.R(c.p)}`,cw,meu)})}
 function rotulo(g,[x,y],t,cw,meu){let f=13*devicePixelRatio;g.font=`600 ${f}px sans-serif`;let w=g.measureText(t).width+f;if(w>cw*.98){f*=cw*.98/w;g.font=`600 ${f}px sans-serif`;w=cw*.98}
  g.fillStyle=meu?'#1f6b33':'#0d1630e6';g.fillRect(x-w/2,y-f*.8,w,f*1.6);g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.fillText(t,x,y);g.textAlign='left';g.textBaseline='alphabetic'}

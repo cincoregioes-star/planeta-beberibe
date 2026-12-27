@@ -23,7 +23,7 @@ function placa(texto,meu,x,y,z){const c=document.createElement('canvas');c.width
 /* bicho animado: folha de 4 poses, sempre de frente para quem olha */
 function bicho(folha,alt,x,z,rx,rz,sd,escuro){const t=new T.TextureLoader().load('faz/'+folha+'.webp',t=>{const a=t.image.width/4/t.image.height;s.scale.set(alt*a,alt,1)});
  t.repeat.set(.25,1);const s=new T.Sprite(new T.SpriteMaterial({map:t,transparent:true,alphaTest:.3,color:escuro?0x333333:0xffffff}));s.center.set(.5,0);s.scale.set(alt,alt,1);cena.add(s);bichos.push({s,t,x,z,rx,rz,sd})}
-const ALT={vaca:1.9,boi:2,cabra:1.1,carneiro:1.1,ovelha:1.1};
+const ALT={bufalo:1.9,cavalo:2.3,vaca:1.9,boi:2,cabra:1.1,carneiro:1.1,ovelha:1.1};
 function montar(){const dist=api.dist(),f=Sitio.fazenda(dist),chave=dist+JSON.stringify([f.inst,f.nivel,Object.entries(f.reb).map(([k,r])=>[k,Math.min(6,r.n)])]);if(chave===montada)return;montada=chave;
  cena=new T.Scene();bichos=[];cena.background=new T.Color(0x9ccdf0);cena.fog=new T.Fog(0x9ccdf0,90,230);
  cena.add(new T.HemisphereLight(0xffffff,0x6b7a45,1));const sol=new T.DirectionalLight(0xfff2d8,.7);sol.position.set(30,60,20);cena.add(sol);
@@ -35,8 +35,7 @@ function montar(){const dist=api.dist(),f=Sitio.fazenda(dist),chave=dist+JSON.st
   if(!tem){poe(cena,'porteira',l.x-Math.sign(l.x)*9,l.z,{gira:PI/2});continue}
   poe(cena,l.m,l.x,l.z,{larg:l.m==='curral'?17:l.m==='tanque'?22:l.m==='chiqueiro'?10:l.m==='galinheiro'?6:11,gira:l.x<0?0:l.m==='curral'?PI:0});
   const n=k=>f.reb[k]?.n||0;
-  if(k==='estabulo'){for(let j=0;j<Math.ceil(n('cavalo')/2);j++)poe(cena,'cavalos',l.x-4+(j%2)*8,l.z-3+Math.floor(j/2)*6)}
-  if(k==='bufaleira'&&n('bufalo'))for(let j=0;j<Math.min(2,Math.ceil(n('bufalo')/5));j++)poe(cena,'rebanho',l.x-3+j*6,l.z,{escuro:true,gira:j*2});
+  if(k==='estabulo')poe(cena,'cocho',l.x,l.z-4);
   if(k==='curral'){poe(cena,'cocho',l.x+3,l.z-4);if(n('vaca'))poe(cena,'ordenha',l.x-3,l.z+13,{larg:11})}
   if(k==='aprisco')poe(cena,'cocho',l.x,l.z-4);
   for(const[b,q]of Object.entries(f.reb)){if(Sitio.BICHOS[b]?.casa!==k||!ALT[b])continue;const fo=b==='ovelha'?'a-carneiro':'a-'+b;

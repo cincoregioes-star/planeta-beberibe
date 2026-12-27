@@ -318,7 +318,7 @@ function faixa(){const m=(typeof Loja!=='undefined'&&Loja.ativa())||(!naEstrada(
  if(m!==musica){musica.pause();m.volume=musica.volume;musica=m}
  if(querSom&&aberto){if(musica.paused)musica.play().catch(()=>{})}else musica.pause()
  if(naEstrada())musica.volume=VOL.musica*.45}
-setInterval(()=>{if(aberto)faixa()},400);
+setInterval(()=>{if(!aberto)return;faixa();if(cena==='lote'&&mod.style.display!=='grid'&&S.jobs.some(j=>j.l===atualL))painel()},400);
 function tocarSom(){Som.mudo=!querSom;musica.volume=VOL.musica;faixa()}
 function painelSom(){const linha=(k,n)=>`<label class="fvol"><span>${n}</span><input type="range" min="0" max="100" value="${Math.round(VOL[k]*100)}" data-vol="${k}"><b>${Math.round(VOL[k]*100)}%</b></label>`;
  abrirMod(`<h3>Som</h3>${linha('musica','🎵 Música de fundo')}${linha('motor','🚜 Motores')}${linha('efeitos','🔔 Cliques e efeitos')}<p><button data-a="mudo">${querSom?'🔇 Desligar todo o som':'🔊 Ligar o som'}</button></p>`)}
@@ -426,11 +426,13 @@ const DEMOS={
  colG:{op:'colher',maq:'colG',cultura:'milho',n:'🟩 Colher milho'},colM:{op:'colher',maq:'colM',cultura:'feijao',n:'🟥 Colher feijão'},colA:{op:'colher',maq:'colA',cultura:'arroz',n:'🟧 Colher arroz'},
  rocar:{op:'rocar',maq:'roca',cultura:'milho',n:'🌿 Roçar'},enfardar:{op:'enfardar',maq:'enfard',cultura:'milho',n:'🟨 Palha'}};
 let nDemo=0;const novaDemo=k=>{demo={...DEMOS[k],tam:1.7,tipo:k,chave:'demo'+(++nDemo),prog:.02};if(IMG3[demo.maq])cenaImg(demo,demo.maq,'Demonstração · '+demo.n.replace(/^\S+ /,''));return demo}
-function painel(){if(cena==='demo'&&demo.contrato){const h=`<b>Contrato de ${demo.quem}</b><small>${nomeServico(demo)} · ${demo.ha} ha em ${demo.local} · paga ${R(demo.paga)}</small><div class="ops"><button data-a="aerea">Desistir (perde o diesel)</button></div>`;if(pan.innerHTML!==h)pan.innerHTML=h;return}
- if(cena==='demo'){const h=`<b>Campo em 3D</b><small>Treino: não gasta dinheiro nem tempo de jogo. Toque em <b>🕹️ Eu dirijo</b> para assumir a máquina. No computador: setas ou WASD, espaço abaixa o implemento, C muda a câmera.</small><div class="ops">${Object.entries(DEMOS).map(([k,d])=>`<button data-a="demo:${k}" class="${demo.tipo===k?'on':''}">${d.n}</button>`).join('')}<button data-a="aerea">🛩️ Voltar</button></div>`;if(pan.innerHTML!==h)pan.innerHTML=h;return}
- if(cena==='aerea'){const h=painelAereo();if(pan.innerHTML!==h)pan.innerHTML=h;return}if(cena==='sitio'){const y=pan.scrollTop;pan.innerHTML=Sitio.painel();pan.scrollTop=y;return}const l=atualL&&lote(atualL);if(!l){pan.innerHTML='Abra 🗺️ Terras para escolher um lote.';return}
+/* compara com o último HTML escrito: o guia põe classe nos botões e não pode forçar redesenho */
+const por=h=>{if(pan._h!==h||!pan.firstChild){pan._h=h;pan.innerHTML=h}};
+function painel(){if(cena==='demo'&&demo.contrato){const h=`<b>Contrato de ${demo.quem}</b><small>${nomeServico(demo)} · ${demo.ha} ha em ${demo.local} · paga ${R(demo.paga)}</small><div class="ops"><button data-a="aerea">Desistir (perde o diesel)</button></div>`;por(h);return}
+ if(cena==='demo'){const h=`<b>Campo em 3D</b><small>Treino: não gasta dinheiro nem tempo de jogo. Toque em <b>🕹️ Eu dirijo</b> para assumir a máquina. No computador: setas ou WASD, espaço abaixa o implemento, C muda a câmera.</small><div class="ops">${Object.entries(DEMOS).map(([k,d])=>`<button data-a="demo:${k}" class="${demo.tipo===k?'on':''}">${d.n}</button>`).join('')}<button data-a="aerea">🛩️ Voltar</button></div>`;por(h);return}
+ if(cena==='aerea'){const h=painelAereo();por(h);return}if(cena==='sitio'){const y=pan.scrollTop;por(Sitio.painel());pan.scrollTop=y;return}const l=atualL&&lote(atualL);if(!l){por('Abra 🗺️ Terras para escolher um lote.');return}
  const s=S.lotes[l.id],dn=D.find(d=>d.id===l.d).nome;
- if(!s){pan.innerHTML=`<b>${l.n}</b><small>${dn} · ${l.ha} ha · solo ${SOLOS[l.solo].n} · água: ${l.agua}</small><div class="ops"><button data-a="comprar">Comprar por ${R(l.preco)}</button><button data-a="terras">Ver outros lotes</button></div>`;return}
+ if(!s){por(`<b>${l.n}</b><small>${dn} · ${l.ha} ha · solo ${SOLOS[l.solo].n} · água: ${l.agua}</small><div class="ops"><button data-a="comprar">Comprar por ${R(l.preco)}</button><button data-a="terras">Ver outros lotes</button></div>`);return}
  const job=S.jobs.find(j=>j.l===l.id);
  let h=`<div class="ops"><button data-a="aerea:${l.d}">🛩️ Vista aérea</button></div><b>${l.n}</b><small>${dn} · ${l.ha} ha · ${SOLOS[l.solo].n} · ${l.agua}</small>`;
  h+=s.cult?`<small>🌱 ${CULT[s.cult].n}${s.praga?' · ⚠️ '+s.praga:''}${s.carencia>0?` · carência ${Math.ceil(s.carencia)} d`:''}</small>${med('Crescimento',s.prog*100,100,Math.round(s.prog*100)+'%')}${med('Saúde',s.saude)}`:`<small>Solo: ${s.solo}${s.pedra?' · com pedras':''}${s.compact?' · compactado':''}</small>`;
@@ -440,7 +442,7 @@ function painel(){if(cena==='demo'&&demo.contrato){const h=`<b>Contrato de ${dem
  if(job){const op=getOp(job);h+=`<p>⏳ ${op.n}: ${Math.round(job.t/job.dur*100)}% ${job.maq?`(${MAQ[job.maq].n}, ${job.own?'própria':'alugada'})`:''}</p>`}
  else{h+='<div class="ops">';if(!s.analise)h+=`<button data-a="analise">Análise de solo<small>${R(180)}</small></button>`;
   h+=`<button data-a="garagem">🚜 Ir à garagem<small>escolher trator e implemento</small></button><button data-a="vterra">Vender terra<small>${R(l.preco*.8)}</small></button></div>`}
- pan.innerHTML=h}
+ por(h)}
 function abrirMod(h){cx.innerHTML=h+'<p><button data-a="fechar">Fechar</button></p>';mod.style.display='grid'}
 const lin=(img,t,sub,btns)=>`<div class="flin${img?'':' sem'}">${img?`<img src="faz/${img}.webp" alt="">`:''}<div>${t}<small>${sub}</small></div><div>${btns}</div></div>`;
 const telas={

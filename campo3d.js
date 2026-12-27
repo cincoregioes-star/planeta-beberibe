@@ -115,7 +115,7 @@ function nova(o){
  if(grupo){S?.chao.dispose();cena.remove(grupo)}grupo=new T.Group();cena.add(grupo);
  const cfg=o.op==='img'?{faixas:o.img.faixas,de:o.solo,para:o.img.para||o.solo,imp:null,nome:'a máquina'}:o.op==='ver'?{...OP.ver,de:o.solo}:o.op==='carregar'&&CULTURA[o.cultura]?.perene?{...OP.carregar,para:'s-plantado'}:OP[o.op],c=caminho(Math.max(1,Math.round((o.op==='img'&&MAQ3D[o.img.arq]==='COLHEITADEIRA'?8:cfg.faixas)*K)));
  S={img:o.img,classe:o.classe||'2',lav:o.lavoura,mato:o.mato,quer:o.dirigir,chave:o.chave,op:o.op,cfg,c,cultura:o.cultura,maq:o.maq,feito:new Uint8Array(NX*NZ),nFeito:0,fase:'campo',manual:false,baixo:true,ligado:true,cam:camPref,cruz:false,vCruz:14,gps:false,linha:-1,insumo:null,chega:null,novo:!vistos.has(o.chave),
-  yaw:0,incl:0,zm:1,foco:[0,0],pan:(o.pan||[0,0]).slice(),v:0,leme:0,x:c.P[0][0],z:c.P[0][1],rumo:0,sA:null,tanque:0,carga:0,descarregando:false,veic:null,imp:null,apoio:null,reb:null,prog:0,tSilo:0,rota:null,ang:null,sujoChao:true,pronto:false,aviso:''};
+  yaw:0,incl:0,zm:1,foco:[0,0],pan:(o.pan||[0,0]).slice(),v:0,leme:0,x:c.P[0][0],z:c.P[0][1],rumo:0,sA:null,tanque:0,carga:0,descarregando:false,trilha:null,viagem:null,veic:null,imp:null,apoio:null,reb:null,prog:0,tSilo:0,rota:null,ang:null,sujoChao:true,pronto:false,aviso:''};
  vistos.add(o.chave);
  if(o.op==='plantar'||o.op==='img'&&/^m(6|9|10|16)$/.test(o.img.arq))S.insumo=1;
  /* chão pintado: começa no estado "antes" e o implemento pinta o "depois" */
@@ -287,6 +287,48 @@ function jorro(de,para,t,y0=3.3,y1=1.6,arco=.5){const p=graos.geometry.attribute
 function irAte(v,tx,tz,vel,dt){const g=v.g,dx=tx-g.position.x,dz=tz-g.position.z,d=Math.hypot(dx,dz);if(d<.6)return true;
  const w=lim(dif(Math.atan2(dx,dz),g.rotation.y),-1,1)*dt*(d<5?4:2.2);g.rotation.y+=w;const p=Math.min(d,vel*dt*(d<6?.6:1));
  g.position.x+=Math.sin(g.rotation.y)*p;g.position.z+=Math.cos(g.rotation.y)*p;girar(v,p,lim(w*8,-.5,.5));return false}
+/* carreta graneleira: acompanha a colheitadeira o tempo todo, pelo que já foi colhido; encosta sob o tubo,
+   recebe o grão andando e, quando enche, leva ao silo, descarrega e volta */
+function andarAte(v,tx,tz,dt,vel,rumoFim){const g=v.g,d=Math.hypot(tx-g.position.x,tz-g.position.z);
+ if(d>.01){const p=Math.min(d,Math.max(vel*dt,d*dt*3)),ux=(tx-g.position.x)/d,uz=(tz-g.position.z)/d;g.position.x+=ux*p;g.position.z+=uz*p;
+  g.rotation.y+=dif(d>2.5||rumoFim===undefined?Math.atan2(ux,uz):rumoFim,g.rotation.y)*Math.min(1,dt*4);girar(v,p,0)}
+ else if(rumoFim!==undefined)g.rotation.y+=dif(rumoFim,g.rotation.y)*Math.min(1,dt*4);return d}
+/* ponto que a colheitadeira deixou "dist" metros atrás */
+function rastro(g,dist){const T_=S.trilha;let px=g.position.x,pz=g.position.z,r=dist;
+ for(let i=T_.length-1;i>=0;i--){const[x,z]=T_[i],d=Math.hypot(x-px,z-pz);if(d>=r&&d>0)return[px+(x-px)*r/d,pz+(z-pz)*r/d];r-=d;px=x;pz=z}
+ return[px-Math.sin(g.rotation.y)*r,pz-Math.cos(g.rotation.y)*r]}
+function carreta(o,dt,c){const g=S.veic.g,t=S.apoio.g,fx=Math.sin(g.rotation.y),fz=Math.cos(g.rotation.y),x=g.position.x,z=g.position.z;
+ const ult=S.trilha?.[S.trilha.length-1];
+ if(!ult||Math.hypot(x-ult[0],z-ult[1])>12){S.trilha=[];S.viagem=null;const a=rastro(g,11);t.position.set(a[0],0,a[1]);t.rotation.y=g.rotation.y;S.reb.eixo=null;S.trilha=[[x,z]]}
+ else if(Math.hypot(x-ult[0],z-ult[1])>.5){S.trilha.push([x,z]);if(S.trilha.length>90)S.trilha.shift()}
+ if(!S.viagem&&S.carga>=.9&&!S.chega&&(S.manual||o.prog<.75)){const zc=fz>0?-L/2-5:L/2+5;
+  S.viagem={i:0,rota:[[t.position.x,zc],[W/2+5,zc],[W/2+5,L/2+6],SILO]};S.descarregando=false}
+ const V=S.viagem;
+ if(V){if(!dt)return;
+  if(!V.volta){const q=V.rota[V.i];if(andarAte(S.apoio,q[0],q[1],dt,17)<1){if(V.i<V.rota.length-1)V.i++;
+    else{if(S.reb.tampa)S.reb.tampa.rotation.x=-1.1;S.carga=Math.max(0,S.carga-dt*.6);const a=t.rotation.y,s0=Math.sin(a),c0=Math.cos(a);
+     jorro([t.position.x-s0*7.6,t.position.z-c0*7.6],[t.position.x-s0*8.8,t.position.z-c0*8.8],performance.now()/1000,1.3,.1,.25);
+     if(S.carga<=0){if(S.reb.tampa)S.reb.tampa.rotation.x=0;V.volta=true;V.i=V.rota.length-2}}}}
+  else{const q=V.i>0?V.rota[V.i]:rastro(g,11);if(andarAte(S.apoio,q[0],q[1],dt,17)<1.5){if(V.i>0)V.i--;else S.viagem=null}}
+  return}
+ /* o tubo fica à esquerda: o ajudante encosta nas faixas de ida, quando esse lado já foi colhido */
+ const ida=fz>.9&&Math.abs(z)<L/2-3;
+ if(S.chega)S.descarregando=false;
+ else if(!S.manual)S.descarregando=ida&&S.carga<1;
+ else if(S.tanque>=.98)S.descarregando=true;
+ if(S.descarregando){const lx=x+fz*5.2+fx*4.4,lz=z-fx*5.2+fz*4.4,d=andarAte(S.apoio,lx,lz,dt,18,g.rotation.y);
+  if(d<1.5&&dt){const q=Math.min(S.tanque,dt*.16);S.tanque-=q;S.carga=Math.min(1,S.carga+q*.45);const bx=x+fz*4.9-fx,bz=z-fx*4.9-fz;
+   if(q>0)jorro([bx,bz],[bx+fz*.3,bz-fx*.3],performance.now()/1000,3.1,1.8,0);
+   if(S.manual&&S.tanque<=.01)S.descarregando=false}
+  return}
+ if(!dt)return;
+ /* na volta o tubo dá para a cultura em pé: a carreta vai ao lado, um pouco atrás, pela faixa já colhida (lado +x) */
+ const volta=!S.manual&&!S.chega&&fz<-.9&&Math.abs(z)<L/2-3&&x+6<W/2+1;
+ const a=volta?[x+6.2,z+5]:rastro(g,11),dx=a[0]-t.position.x,dz=a[1]-t.position.z;
+ /* se ficou à frente, espera a colheitadeira passar em vez de atravessá-la */
+ if(!volta&&dx*Math.sin(t.rotation.y)+dz*Math.cos(t.rotation.y)<-1&&Math.hypot(t.position.x-x,t.position.z-z)<16)return;
+ if(Math.hypot(dx,dz)>.6)andarAte(S.apoio,a[0],a[1],dt,volta?18:10,volta?g.rotation.y:undefined)}
+
 function puxarCarreta(t,ds){const h=engate(t);puxar(S.reb,h[0],h[1],t.g.rotation.y);girar(S.reb,ds,0);
  S.reb.carga.visible=S.carga>.02;S.reb.carga.position.y=1.05+Math.min(1,S.carga)*.75}
 
@@ -359,7 +401,7 @@ function quadro(antes,o){
    const[x,z]=c.ponto(sH),[xa,za]=c.ponto(sH-1.6),[xf,zf]=c.ponto(sH+1.6),rumo=Math.atan2(xf-xa,zf-za);
    const curva=dif(Math.atan2(c.ponto(sH+4)[0]-x,c.ponto(sH+4)[1]-z),rumo);S.leme+=(lim(curva*1.3,-.6,.6)-S.leme)*.12;
    S.x=x;S.z=z;S.rumo=rumo;S.veic.g.position.set(x,0,z);S.veic.g.rotation.y=rumo;girar(S.veic,ds,S.leme)}
-  else{if(S.fase!=='silo'){S.fase='silo';S.rota=[[S.apoio.g.position.x,S.apoio.g.position.z],[W/2+5,L/2+6],SILO];refazer(c.fim)}
+  else{if(S.fase!=='silo'){S.fase='silo';S.viagem=null;S.rota=[[S.apoio.g.position.x,S.apoio.g.position.z],[W/2+5,L/2+6],SILO];refazer(c.fim)}
    /* carreta leva a safra */
    S.tanque=0;S.carga=Math.max(S.carga,.8);const f=(p-FIMCAMPO)/(1-FIMCAMPO),r=S.rota,n=r.length-1,u=Math.min(.9999,f/.85)*n,i=Math.floor(u),k=u-i,g=S.apoio.g,
     tx=r[i][0]+(r[i+1][0]-r[i][0])*k,tz=r[i][1]+(r[i+1][1]-r[i][1])*k,dx=tx-g.position.x,dz=tz-g.position.z,d=Math.hypot(dx,dz);
@@ -384,20 +426,7 @@ if(S.op==='rocar'&&S.fase==='campo'&&liga&&(!S.manual||Math.abs(ds)>.001)){const
   if(S.fase==='campo'&&liga&&(!S.manual||Math.abs(ds)>.001))trabalhar(g.position.x+fx*4.4,g.position.z+fz*4.4,fx,fz,5.9);
   if(dt&&S.veic.molinete&&liga&&S.fase==='campo')S.veic.molinete.rotation.x+=dt*5;
   graos.visible=false;
-  if(S.fase==='campo'){
-   /* o tubo fica à esquerda: o ajudante descarrega nas faixas de ida, quando esse lado já foi colhido */
-   const ida=Math.cos(g.rotation.y)>.9&&Math.abs(g.position.z)<L/2-3,lado=[g.position.x+fz*5.2+fx*4.4,g.position.z-fx*5.2+fz*4.4];
-   if(S.manual){}
-   else if(S.tanque>.3&&ida&&g.position.z<0)S.descarregando=true;
-   else if(!ida)S.descarregando=false;
-   if(S.chega)S.descarregando=false;
-   if(S.descarregando){const t=S.apoio.g,d=Math.hypot(lado[0]-t.position.x,lado[1]-t.position.z);
-    /* encosta direto ao lado e passa a andar junto */
-    if(d>.01){const p=Math.min(d,Math.max(18*dt,d*dt*3)),ux=(lado[0]-t.position.x)/d,uz=(lado[1]-t.position.z)/d;t.position.x+=ux*p;t.position.z+=uz*p;
-     t.rotation.y+=dif(d>4?Math.atan2(ux,uz):g.rotation.y,t.rotation.y)*Math.min(1,dt*4);girar(S.apoio,p,0)}
-    if(d<1.5&&dt){const q=Math.min(S.tanque,dt*.16);S.tanque-=q;S.carga=Math.min(1,S.carga+q*.45);const bx=g.position.x+fz*4.9-fx,bz=g.position.z-fx*4.9-fz;jorro([bx,bz],[bx+fz*.3,bz-fx*.3],performance.now()/1000,3.1,1.8,0);
-     if(S.tanque<=.01)S.descarregando=false}}
-   else if(dt)irAte(S.apoio,W/2+6,lim(g.position.z,-L/2,L/2),7,dt)}
+  if(S.fase==='campo')carreta(o,dt,c);
   puxarCarreta(S.apoio,ds||dt*3);
   if(S.fase==='silo'){const dist=Math.hypot(S.apoio.g.position.x-SILO[0],S.apoio.g.position.z-SILO[1]);if(S.reb.tampa)S.reb.tampa.rotation.x=dist<6?-1.1:0;
    if(dist<6&&S.carga>0){const t=S.apoio.g,s0=Math.sin(t.rotation.y),c0=Math.cos(t.rotation.y);jorro([t.position.x-s0*7.6,t.position.z-c0*7.6],[t.position.x-s0*8.8,t.position.z-c0*8.8],performance.now()/1000,1.3,.1,.25);if(S.manual)S.carga=Math.max(0,S.carga-dt*.35)}}}
@@ -444,7 +473,7 @@ if(S.op==='rocar'&&S.fase==='campo'&&liga&&(!S.manual||Math.abs(ds)>.001)){const
  else if(S.chega)txt=`${o.titulo} · a caminho do talhão pela estrada: ${Math.round(S.chega.total-S.chega.s)} m`;
  else if(S.fase==='silo'){const d=Math.hypot(x-SILO[0],z-SILO[1]),rel=dif(Math.atan2(SILO[0]-x,SILO[1]-z),rumo);
   txt+=S.manual?(d<6?' · descarregando no silo…':` · leve a carreta ao silo: ${Math.round(d)} m ${Math.abs(rel)<.4?'⬆️':Math.abs(rel)>2.6?'⬇️':rel>0?'⬅️':'➡️'}`):' · levando a safra ao silo'}
- else{if(colher)txt+=` · tanque ${Math.min(100,Math.round(S.tanque*100))}%${S.descarregando?' · descarregando na carreta':''}`;
+ else{if(colher)txt+=` · tanque ${Math.min(100,Math.round(S.tanque*100))}%${S.descarregando&&S.tanque>.01?' · descarregando na carreta':''}${S.viagem?S.viagem.volta?' · carreta voltando do silo':' · carreta cheia indo ao silo':''}`;
   else if(!S.manual)txt+=Math.abs(S.veic.g.position.z)>L/2+4.5?' · manobrando':` · faixa ${Math.min(c.nf,c.ini.filter(s=>s<=(S.sA||0)).length||1)} de ${c.nf}`;
   if(S.manual){if(!S.baixo)txt+=` · abaixe ${S.cfg.nome} (V)`;else if(!S.ligado)txt+=' · ligue o implemento (B)';
    if(S.insumo===0)txt+=' · carga vazia: reabasteça no pátio (R)';if(colher&&S.tanque>=1&&!S.descarregando)txt+=' · tanque cheio: descarregue (I)'}}
