@@ -343,7 +343,7 @@ function mapaMini(){if(!fundoMapa){fundoMapa=document.createElement('canvas');fu
 
 function sons(){
  const agora=performance.now(),chove=op.chove?op.chove():0;
- Som.laco('chuva','chuva',chove?(chove>1?.9:.55):0,1,'efeitos');Som.laco('passaros','passaros',chove?0:.35,1,'efeitos');
+ Som.laco('chuva','chuva',chove?(chove>1?.9:.55):0,1,'efeitos');
  if(chove>1&&agora>trovaoEm){trovaoEm=agora+12000+Math.random()*12000;Som.toca('trovao',.7)}
  /* trem: barulho pela distância, apito ao chegar e ao sair da estação, sino na passagem de nível */
  let dt2=1e9;if(trem.ativo)for(const c of trem.carros)if(c.g.visible)dt2=Math.min(dt2,Math.hypot(c.g.position.x-pos[0],c.g.position.z-pos[1]));

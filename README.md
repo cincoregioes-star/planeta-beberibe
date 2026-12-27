@@ -12,4 +12,4 @@ Sirva a pasta por um servidor web (GitHub Pages ou `python3 -m http.server`) e a
 - Casas, moinho e árvores: KayKit (Kay Lousberg), licença CC0.
 - Three.js e GLTFLoader (licença MIT).
 
-Sons de trem, buzinas, chuva, trovão, pássaros e animais: Mixkit (Mixkit License). Sino: Kenney (CC0).
+Sons de trem, buzinas, chuva, trovão e animais: Mixkit (Mixkit License). Sino: Kenney (CC0).

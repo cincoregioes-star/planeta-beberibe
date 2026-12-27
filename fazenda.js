@@ -546,9 +546,9 @@ function somMotor(){let tipo=null,forca=.5,re=false,impl=false,outro=null;
   else if(!c&&vel){const j=cena==='demo'?{maq:demo.maq}:cena==='lote'&&S.jobs.find(j=>j.l===atualL&&j.maq);
    if(j){if(/^col[GMACF]$/.test(j.maq))tipo='colheitadeira';else if(j.maq==='pulv')outro='motor-pulverizador';else if(j.maq==='irrig')outro='motor-irrigacao';else tipo='trator2'}}}
  if(outro)Som.laco('motor',outro,.8);else Som.motor(tipo,forca);
- /* tempo e campo: chuva, trovão, passarinhos e o galo */
+ /* tempo e campo: chuva, trovão e o galo */
  const fora=aberto&&querSom,chove=fora?S.chove||0:0,agora=performance.now();
- Som.laco('chuva','chuva',chove?(chove>1?.9:.55):0,1,'efeitos');Som.laco('passaros','passaros',fora&&!chove?.3:0,1,'efeitos');
+ Som.laco('chuva','chuva',chove?(chove>1?.9:.55):0,1,'efeitos');
  if(chove>1&&agora>trovaoEm){trovaoEm=agora+12000+Math.random()*12000;Som.toca('trovao',.7)}
  if(fora&&!chove&&agora>galoEm){if(galoEm)Som.toca('galo',.4);galoEm=agora+40000+Math.random()*40000}
  Som.laco('re','re',re?.8:0,1,'efeitos');Som.laco('impl','implemento',impl?.8:0,1,'efeitos');
