@@ -272,7 +272,7 @@ function abrirLugar(n){
 $('pAnt').onclick=()=>abrirLugar(lugar-1);$('pProx').onclick=()=>abrirLugar(lugar+1);
 
 /* ---------- painel de imagens ---------- */
-const SONS=[['musica','Música de fundo'],['mar','Som do mar e vento'],['zoom','Som do mergulho (zoom)'],['clique','Som do toque']];
+const SONS=[['musica','Música de fundo'],['zoom','Som do mergulho (zoom)'],['clique','Som do toque']];
 const slots=()=>listaPrompts().map(p=>[p.slot,p.titulo,p.prompt]).concat(SONS);
 function painel(){
   const l=$('arteLista');l.innerHTML='';
@@ -299,9 +299,9 @@ addEventListener('keydown',e=>{if(e.key=='Escape'){const j=[...document.querySel
 
 /* ---------- sons (só os arquivos enviados) ---------- */
 let som=false;const tocadores={};
-function audio(n){const u=arte(n);if(!u)return null;if(!tocadores[n]||tocadores[n].dataset.u!==u){tocadores[n]?.pause();const a=new Audio(u);a.dataset.u=u;a.loop=n=='musica'||n=='mar';a.volume=n=='musica'?.35:.6;tocadores[n]=a}return tocadores[n]}
+function audio(n){const u=arte(n);if(!u)return null;if(!tocadores[n]||tocadores[n].dataset.u!==u){tocadores[n]?.pause();const a=new Audio(u);a.dataset.u=u;a.loop=n=='musica';a.volume=n=='musica'?.35:.6;tocadores[n]=a}return tocadores[n]}
 function tocar(n){if(!som)return;const a=audio(n);if(a){if(!a.loop)a.currentTime=0;a.play().catch(()=>{})}}
-$('bSom').onclick=()=>{som=!som;$('bSom').textContent=som?'🔊':'🔇';if(som){tocar('musica');tocar('mar');if(!arte('musica')&&!arte('mar'))$('dica').textContent='Ainda não há sons. Envie os .mp3 em 🖼️ Imagens.'}else Object.values(tocadores).forEach(a=>a.pause())};
+$('bSom').onclick=()=>{som=!som;$('bSom').textContent=som?'🔊':'🔇';if(som){tocar('musica');if(!arte('musica'))$('dica').textContent='Ainda não há sons. Envie os .mp3 em 🖼️ Imagens.'}else Object.values(tocadores).forEach(a=>a.pause())};
 
 (async()=>{
   addEventListener('resize',medir);medir();
@@ -314,7 +314,7 @@ function viajarInicial(){const m=centros[0].clone().add(centros[1]).add(centros[
 
 /* Safra Beberibe */
 window.pausarPlaneta=()=>Object.values(tocadores).forEach(a=>a.pause());
-window.voltarPlaneta=()=>{if(som){tocar('musica');tocar('mar')}};
+window.voltarPlaneta=()=>{if(som)tocar('musica')};
 $('bFaz').onclick=()=>Fazenda.abrir(DISTRITOS[atual].id);
 </script>
 <script src="sitio.js"></script>
