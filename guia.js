@@ -19,6 +19,8 @@ document.head.append(css);
 function passo(S){
  const meus=Object.keys(S.lotes);
  if(!meus.length)return{n:1,t:'Compre seu primeiro lote',x:'Comece pelo <b style="display:inline">Quintal do Choró</b> (1 ha), o mais barato. Toque em <i>Levar até lá</i> e depois em <i>Comprar</i>.',a:['[data-a="comprar"]'],ir:'sede0'};
+ /* o guia fala do lote que está na tela; fora de um lote, do último visto */
+ const tela=Fazenda.naTela();if(S.lotes[tela])G.lote=tela;
  const id=S.lotes[G.lote]?G.lote:meus[0];G.lote=id;
  const s=S.lotes[id],colheu=S.hist.length>(G.ini||0),job=S.jobs.find(j=>j.l===id);
  const P=(n,t,x,a)=>({n,t,x,a,ir:id});
@@ -64,7 +66,7 @@ function atualizar(){
    card.dataset.h='';atualizar()})}
  card.style.display='';card.classList.toggle('min',pequeno);card.classList.toggle('volante',dirige);
  card.style.top=matchMedia('(max-width:700px)').matches?f.querySelector('.fbar').offsetHeight+(dirige?190:4)+'px':'';
- const h=`<b>🧭 ${p.n?`Passo ${Math.min(p.n,10)} de 10 · `:''}${p.t}</b><p>${p.x}</p><button data-g="min">${pequeno?'Abrir':'Encolher'}</button><span class="g2">${p.fim?'<button data-g="off">Concluir o guia</button>':`${p.ir?'<button data-g="ir">Levar até lá</button>':''}<button data-g="off">Pular o guia</button>`}</span>`;
+ const h=`<b>🧭 ${p.n?`Passo ${Math.min(p.n,10)} de 10 · `:''}${p.t}</b>${p.ir&&S.lotes[p.ir]?`<small>📍 ${Fazenda.nome(p.ir)}</small>`:''}<p>${p.x}</p><button data-g="min">${pequeno?'Abrir':'Encolher'}</button><span class="g2">${p.fim?'<button data-g="off">Concluir o guia</button>':`${p.ir?'<button data-g="ir">Levar até lá</button>':''}<button data-g="off">Pular o guia</button>`}</span>`;
  if(card.dataset.h!==h){card.innerHTML=h;card.dataset.h=h}
 }
 setInterval(atualizar,400);

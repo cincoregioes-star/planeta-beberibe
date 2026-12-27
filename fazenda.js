@@ -627,5 +627,5 @@ function abrir(id){dist=id||dist;aberto=true;el.style.display='block';window.pau
  const meu=Object.keys(S.lotes).find(k=>lote(k).d===dist);atualL=meu||LOTES.find(l=>l.d===dist).id;pan2={x:0,y:0};zoom=1;cena='aerea';mod.style.display='none';painel();hud();antes=performance.now();requestAnimationFrame(quadro);}
 function fechar(){aberto=false;Campo3D.mostrar(false);el.classList.remove('fdir');Som.parar_tudo();el.style.display='none';musica.pause();salvar();window.voltarPlaneta?.(querSom)}
 Sitio.ligar({S:()=>S,data,aviso,toast,R,lim,med,lin,pronta,abrirMod,painel});
-window.Fazenda={abrir,estado:()=>S,dia:passarDia,ver,iniciar,jobs:()=>S.jobs};
+window.Fazenda={abrir,estado:()=>S,naTela:()=>cena==='lote'?atualL:null,nome:id=>lote(id).n,dia:passarDia,ver,iniciar,jobs:()=>S.jobs};
 })();
