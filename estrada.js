@@ -87,10 +87,16 @@ function rotulo(txt,x,y,z,larg,cor){const c=document.createElement('canvas');c.w
  const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;const s=new T.Sprite(new T.SpriteMaterial({map:t}));s.scale.set(larg,larg*96/512,1);s.position.set(x,y,z);cena.add(s)}
 
 /* concessionária com o pátio onde se retira o veículo */
+/* prédio da concessionária: a fachada gerada no Flow na frente e o galpão atrás */
+function fachada(x,z,h){const L=38,A=L*600/1341,g=new T.Group();g.position.set(x,0,z);g.rotation.y=h;
+ const paredes=new T.Mesh(new T.BoxGeometry(L*.86,A*.74,10),new T.MeshLambertMaterial({color:0x8e9194}));paredes.position.set(0,A*.37,-5.1);g.add(paredes);
+ const tx=new T.TextureLoader().load('faz/loja-fachada.webp');tx.encoding=T.sRGBEncoding;
+ const f=new T.Mesh(new T.PlaneGeometry(L,A),new T.MeshBasicMaterial({map:tx,transparent:true,alphaTest:.4}));f.position.set(0,A/2,0);g.add(f);
+ solidoDe(paredes,x,z,h);cena.add(g)}
 function montarPatio(){const[x,z]=patio.q,h=patio.rumo,em=(lado,frente)=>[x+Math.cos(h)*lado+Math.sin(h)*frente,z-Math.sin(h)*lado+Math.cos(h)*frente];
  const chao=new T.Mesh(new T.PlaneGeometry(36,30),new T.MeshLambertMaterial({color:0x34363a}));chao.rotation.set(-PI/2,0,h);chao.position.set(x,.06,z);cena.add(chao);
- const[lx,lz]=em(0,-24);E('mercearia').then(m=>{if(!m)return;const c=m.clone(true);c.scale.multiplyScalar(1.7);solidoDe(c,lx,lz,h);c.position.set(lx,0,lz);c.rotation.y=h;cena.add(c)});
- rotulo('CONCESSIONÁRIA BEBERIBE',lx,17,lz,22,'#a4501a');rotulo('Máquinas e caminhonetes',lx,13.6,lz,15,'#1b2747');
+ const[lx,lz]=em(0,-24);fachada(lx,lz,h);
+ 
  /* máquinas em exposição nas laterais */
  [['trator1',-13,-5],['trator2',-13,5],['picape_t',-13,13],['picape_4',13,13],['picape_l',13,5],['trator3',13,-5],['colheitadeira',23,4]].forEach(([tipo,l,f])=>{const v=veiculo(tipo),[px,pz]=em(l,f);v.g.position.set(px,0,pz);v.g.rotation.y=h;solidos.push(caixa(px,pz,h,tipo==='colheitadeira'?5:2.6,tipo==='colheitadeira'?3:1.4))})}
 
