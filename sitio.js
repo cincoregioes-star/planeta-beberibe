@@ -77,10 +77,12 @@ function dia(){const S=A.S(),s=st(),{m,d}=A.data();
 let foco=null,geo=null;
 const ORDEM=['curral','galinheiro','chiqueiro','aprisco','tanque','apiario','estufa','carnauba','farinha','castanha','queijaria','feira','serraria'];
 const GRAMA={};
+const VOZ={vaca:'vaca',boi:'vaca',galinha:'galinha',porco:'porco',cabra:'cabra',carneiro:'carneiro'};let bichoEm=0;
 function desenhar(g,W,H,t,area){const s=st(),k0=devicePixelRatio,col=area.w/k0<700?3:4,lin=Math.ceil(ORDEM.length/col);
  const cw=area.w/col*area.zoom,ch=(area.h-8*k0)/lin*area.zoom,x0=area.w/2-cw*col/2+area.px,y0=area.topo+area.h/2-ch*lin/2+area.py;
  geo={x0,y0,cw,ch,col};
  g.fillStyle='#5f8a35';g.fillRect(0,0,W,H);
+ if(typeof Som!=='undefined'&&t>bichoEm){bichoEm=t+2500+Math.random()*4000;const v=Object.keys(s.reb).filter(n=>VOZ[n]&&s.reb[n].n>0);if(v.length)Som.toca(VOZ[v[Math.random()*v.length|0]],.7)}
  const gr=A.pronta('s-grama');if(gr){const lado=Math.round(260*k0);if(GRAMA.l!==lado){const c=document.createElement('canvas');c.width=c.height=lado;c.getContext('2d').drawImage(gr,0,0,lado,lado);GRAMA.l=lado;GRAMA.p=g.createPattern(c,'repeat')}
   g.save();g.translate(area.px,area.py);g.fillStyle=GRAMA.p;g.fillRect(-area.px,-area.py,W,H);g.restore();g.fillStyle='rgba(230,215,120,.18)';g.fillRect(0,0,W,H)}
  /* desenha com a base em (x,y), cabendo em maxW x maxH */
@@ -104,7 +106,7 @@ function desenhar(g,W,H,t,area){const s=st(),k0=devicePixelRatio,col=area.w/k0<7
   rotulo(g,[cx,T+ch*.9],tem?c.n.split(' (')[0]:`${c.n.split(' (')[0]} · ${A.R(c.p)}`,cw)})}
 function rotulo(g,[x,y],t,cw){let f=13*devicePixelRatio;g.font=`600 ${f}px sans-serif`;let w=g.measureText(t).width+f;if(w>cw*.98){f*=cw*.98/w;g.font=`600 ${f}px sans-serif`;w=cw*.98}
  g.fillStyle='#0d1630d9';g.fillRect(x-w/2,y-f*.8,w,f*1.6);g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.fillText(t,x,y);g.textAlign='left';g.textBaseline='alphabetic'}
-function toque(px,py){if(!geo)return;const i=Math.floor((px-geo.x0)/geo.cw),j=Math.floor((py-geo.y0)/geo.ch);if(i<0||i>=geo.col||j<0)return;const k=ORDEM[j*geo.col+i];if(k){foco=k;A.painel()}}
+function toque(px,py){if(!geo)return;const i=Math.floor((px-geo.x0)/geo.cw),j=Math.floor((py-geo.y0)/geo.ch);if(i<0||i>=geo.col||j<0)return;const k=ORDEM[j*geo.col+i];if(k){foco=k;A.painel();const n=st().inst[k]&&Object.keys(VOZ).find(n=>BICHOS[n].casa===k&&st().reb[n]?.n);if(n&&typeof Som!=='undefined')Som.toca(k==='galinheiro'?'galo':VOZ[n],.8)}}
 
 /* ---------- painel ---------- */
 const bt=(a,t,sub='')=>`<button data-s="${a}">${t}${sub?`<small>${sub}</small>`:''}</button>`;

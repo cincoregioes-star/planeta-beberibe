@@ -469,6 +469,7 @@ function estrada(patio){mod.style.display='none';Campo3D.mostrar(false);el.class
  const ok=typeof Estrada!=="undefined"&&Estrada.abrir({distrito:dist,patio,
   lotes:()=>LOTES.filter(l=>S.lotes[l.id]).map(l=>({id:l.id,n:l.n,ha:l.ha,d:l.d})),
   veiculos:()=>[...Object.keys(S.trat).map(k=>'trator'+k),...(['colG','colM','colA'].some(k=>S.frota[k]!==undefined)?['colheitadeira']:[]),...(S.frota.roca!==undefined?['rocadeira']:[])],
+  chove:()=>S.chove||0,
   aoSair:(id,tipo)=>{antes=performance.now();if(/^trator\d/.test(tipo||''))tratorSel=tipo.slice(6);if(id&&S.lotes[id])ver(id);else{painel();hud();sujo=true}}});
  if(!ok)toast('Este aparelho não conseguiu abrir o modo estrada em 3D.')}
 function ver(id){cena='lote';atualL=id;dist=lote(id).d;mod.style.display='none';painel();hud();sujo=true}
@@ -538,12 +539,18 @@ cv.onpointerup=cv.onpointercancel=e=>{if((cena==='aerea'||cena==='sitio')&&e.typ
 cv.onwheel=e=>{e.preventDefault();zoom=lim(zoom*Math.exp(-e.deltaY*.0012),.4,4);sujo=true};
 let ultP=0;
 /* o que se ouve na fazenda: o campo 3D manda; sem ele, o serviço que está rodando */
+let trovaoEm=0,galoEm=0;
 function somMotor(){let tipo=null,forca=.5,re=false,impl=false,outro=null;
  if(aberto&&querSom&&mod.style.display!=='grid'){const c=Campo3D.ouvir&&Campo3D.ouvir();
   if(c&&(c.manual||vel)){({tipo,forca,re,impl}=c)}
   else if(!c&&vel){const j=cena==='demo'?{maq:demo.maq}:cena==='lote'&&S.jobs.find(j=>j.l===atualL&&j.maq);
    if(j){if(/^col[GMACF]$/.test(j.maq))tipo='colheitadeira';else if(j.maq==='pulv')outro='motor-pulverizador';else if(j.maq==='irrig')outro='motor-irrigacao';else tipo='trator2'}}}
  if(outro)Som.laco('motor',outro,.8);else Som.motor(tipo,forca);
+ /* tempo e campo: chuva, trovão, passarinhos e o galo */
+ const fora=aberto&&querSom,chove=fora?S.chove||0:0,agora=performance.now();
+ Som.laco('chuva','chuva',chove?(chove>1?.9:.55):0,1,'efeitos');Som.laco('passaros','passaros',fora&&!chove?.3:0,1,'efeitos');
+ if(chove>1&&agora>trovaoEm){trovaoEm=agora+12000+Math.random()*12000;Som.toca('trovao',.7)}
+ if(fora&&!chove&&agora>galoEm){if(galoEm)Som.toca('galo',.4);galoEm=agora+40000+Math.random()*40000}
  Som.laco('re','re',re?.8:0,1,'efeitos');Som.laco('impl','implemento',impl?.8:0,1,'efeitos');
  Som.vol.motor=VOL.motor;Som.vol.efeitos=VOL.efeitos;
  musica.volume=tipo||outro?VOL.musica*.45:VOL.musica}

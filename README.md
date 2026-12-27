@@ -11,3 +11,5 @@ Sirva a pasta por um servidor web (GitHub Pages ou `python3 -m http.server`) e a
 - Modelos 3D de máquinas, veículos, trem e prédios: [grab3d.com](https://grab3d.com), licença CC0.
 - Casas, moinho e árvores: KayKit (Kay Lousberg), licença CC0.
 - Three.js e GLTFLoader (licença MIT).
+
+Sons de trem, buzinas, chuva, trovão, pássaros e animais: Mixkit (Mixkit License). Sino: Kenney (CC0).

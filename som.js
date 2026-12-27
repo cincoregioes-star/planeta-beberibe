@@ -29,7 +29,7 @@ const MOTOR={picape:['motor-picape',1],trator1:['motor-trator',1.12],trator2:['m
 function motor(tipo,forca,volume=1){const m=MOTOR[tipo];if(!m)return parar('motor');const f=Math.max(0,Math.min(1,forca));laco('motor',m[0],(.45+.55*f)*volume,m[1]*(.82+.6*f))}
 /* clique em qualquer botão do jogo */
 addEventListener('pointerdown',()=>{ligar();if(ctx)['clique','engate','batida','batidinha'].forEach(carregar)},{once:true,capture:true});
-addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('button,a,[role=button],summary,label,select,input[type=checkbox]');if(b&&!b.closest('.pad,[data-mudo]')&&!b.classList.contains('pad'))toca('clique',.8)},true);
+addEventListener('click',e=>{const b=!(e.target.closest&&e.target.closest('[data-e="buzina"]'))&&e.target.closest&&e.target.closest('button,a,[role=button],summary,label,select,input[type=checkbox]');if(b&&!b.closest('.pad,[data-mudo]')&&!b.classList.contains('pad'))toca('clique',.8)},true);
 return{toca,laco,parar,parar_tudo,motor,MOTOR,vol,
  set mudo(v){mudo=!!v;if(mudo)parar_tudo()},get mudo(){return mudo},
  ativos:()=>Object.keys(lacos).map(k=>k+':'+lacos[k].n)};
