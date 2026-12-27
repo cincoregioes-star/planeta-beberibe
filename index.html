@@ -32,7 +32,7 @@ header h1{font-size:19px;margin-right:auto;text-shadow:0 2px 6px #000}
 <div id="rotulos"></div>
 <header>
   <h1>🌎 Planeta Beberibe</h1>
-  <button id="bSom" title="Som">🔇</button>
+  <button id="bSom" title="Som">🔊</button>
   <button id="bArte">🖼️ Imagens</button>
   <button id="bFontes">ℹ️</button>
 </header>
@@ -298,7 +298,7 @@ addEventListener('keydown',e=>{if(e.key=='Escape'){const j=[...document.querySel
   if(atual==null){const p={ArrowLeft:[-.15,0],ArrowRight:[.15,0],ArrowUp:[0,-.15],ArrowDown:[0,.15]}[e.key];if(p){girar(...p);parado=0}}});
 
 /* ---------- sons (só os arquivos enviados) ---------- */
-let som=false;const tocadores={};
+let som=true;const tocadores={};
 function audio(n){const u=arte(n);if(!u)return null;if(!tocadores[n]||tocadores[n].dataset.u!==u){tocadores[n]?.pause();const a=new Audio(u);a.dataset.u=u;a.loop=n=='musica';a.volume=n=='musica'?.35:.6;tocadores[n]=a}return tocadores[n]}
 function tocar(n){if(!som)return;const a=audio(n);if(a){if(!a.loop)a.currentTime=0;a.play().catch(()=>{})}}
 $('bSom').onclick=()=>{som=!som;if(typeof Som!=='undefined')Som.mudo=!som;$('bSom').textContent=som?'🔊':'🔇';if(som){tocar('musica');if(!arte('musica'))$('dica').textContent='Ainda não há sons. Envie os .mp3 em 🖼️ Imagens.'}else Object.values(tocadores).forEach(a=>a.pause())};
@@ -314,7 +314,9 @@ function viajarInicial(){const m=centros[0].clone().add(centros[1]).add(centros[
 
 /* Safra Beberibe */
 window.pausarPlaneta=()=>Object.values(tocadores).forEach(a=>a.pause());
-window.voltarPlaneta=()=>{if(som)tocar('musica')};
+window.voltarPlaneta=querSom=>{if(querSom!==undefined){som=querSom;$('bSom').textContent=som?'🔊':'🔇'}if(som)tocar('musica')};
+/* o navegador só deixa tocar depois de um toque: a música de passeio começa no primeiro */
+addEventListener('pointerdown',e=>{if(!e.target.closest('#bSom'))tocar('musica')},{once:true});
 $('bFaz').onclick=()=>Fazenda.abrir(DISTRITOS[atual].id);
 </script>
 <script src="sitio.js"></script>

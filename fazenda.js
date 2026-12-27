@@ -303,10 +303,18 @@ document.body.append(el);
 const cv=el.querySelector('canvas'),g=cv.getContext('2d'),pan=el.querySelector('.fpan'),mod=el.querySelector('.fmod'),cx=el.querySelector('.fcx');
 let camera=true,foco=null,cena='lote',atualL=null,dist='sede',vel=1,acum=0,antes=0,aberto=false,sujo=true,zoom=1,pan2={x:0,y:0};
 let tt;function toast(t){const e=el.querySelector('#ftoast');e.textContent=t;e.style.display='block';clearTimeout(tt);tt=setTimeout(()=>e.style.display='none',4200)}
-const musica=new Audio('audio/fazenda.mp3');musica.loop=true;let querSom=true;
+/* duas músicas: a do campo toca nas terras e ao volante; a de passeio, na loja, no sítio e fora da Safra */
+const MUS={campo:new Audio('audio/campo.mp3'),passeio:new Audio('audio/passeio.mp3')};for(const k in MUS)MUS[k].loop=true;
+let musica=MUS.campo,querSom=true;
 const VOL={musica:.4,motor:.7,efeitos:.8};try{Object.assign(VOL,JSON.parse(localStorage.getItem('safra-volumes')||'{}'))}catch(e){}
-musica.volume=VOL.musica;
-function tocarSom(){Som.mudo=!querSom;if(querSom&&aberto){musica.play().catch(()=>{})}else musica.pause()}
+for(const k in MUS)MUS[k].volume=VOL.musica;
+const naEstrada=()=>typeof Estrada!=='undefined'&&Estrada.ativa();
+function faixa(){const m=(typeof Loja!=='undefined'&&Loja.ativa())||(!naEstrada()&&cena==='sitio')?MUS.passeio:MUS.campo;
+ if(m!==musica){musica.pause();m.volume=musica.volume;musica=m}
+ if(querSom&&aberto){if(musica.paused)musica.play().catch(()=>{})}else musica.pause()
+ if(naEstrada())musica.volume=VOL.musica*.45}
+setInterval(()=>{if(aberto)faixa()},400);
+function tocarSom(){Som.mudo=!querSom;musica.volume=VOL.musica;faixa()}
 function painelSom(){const linha=(k,n)=>`<label class="fvol"><span>${n}</span><input type="range" min="0" max="100" value="${Math.round(VOL[k]*100)}" data-vol="${k}"><b>${Math.round(VOL[k]*100)}%</b></label>`;
  abrirMod(`<h3>Som</h3>${linha('musica','🎵 Música de fundo')}${linha('motor','🚜 Motores')}${linha('efeitos','🔔 Cliques e efeitos')}<p><button data-a="mudo">${querSom?'🔇 Desligar todo o som':'🔊 Ligar o som'}</button></p>`)}
 const nTiles=l=>l.ha<=6?8:l.ha<=30?11:14;
@@ -617,7 +625,7 @@ function quadro(t){if(!aberto)return;requestAnimationFrame(quadro);const dt=Math
  ver3d(dt)}
 function abrir(id){dist=id||dist;aberto=true;el.style.display='block';window.pausarPlaneta?.();tocarSom();
  const meu=Object.keys(S.lotes).find(k=>lote(k).d===dist);atualL=meu||LOTES.find(l=>l.d===dist).id;pan2={x:0,y:0};zoom=1;cena='aerea';mod.style.display='none';painel();hud();antes=performance.now();requestAnimationFrame(quadro);}
-function fechar(){aberto=false;Campo3D.mostrar(false);el.classList.remove('fdir');Som.parar_tudo();el.style.display='none';musica.pause();salvar();window.voltarPlaneta?.()}
+function fechar(){aberto=false;Campo3D.mostrar(false);el.classList.remove('fdir');Som.parar_tudo();el.style.display='none';musica.pause();salvar();window.voltarPlaneta?.(querSom)}
 Sitio.ligar({S:()=>S,data,aviso,toast,R,lim,med,lin,pronta,abrirMod,painel});
 window.Fazenda={abrir,estado:()=>S,dia:passarDia,ver,iniciar,jobs:()=>S.jobs};
 })();
