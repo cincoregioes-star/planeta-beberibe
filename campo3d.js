@@ -20,10 +20,10 @@ const OP={
  plantar:{faixas:12,de:'s-gradeado',para:'s-plantado',imp:'PLANTADEIRA',nome:'a plantadeira'},
  colher:{faixas:8,de:'s-plantado',para:'s-palhada',imp:null,nome:'a plataforma'}};
 /* medidas de cada implemento: escala, ponta dianteira, distância até o eixo */
-const IMP={ARADO:{e:1.5,frente:1.8,eixo:1.9},PLANTADEIRA:{e:1.05,frente:.75,eixo:.9},CARRETA:{e:1,frente:2.62,eixo:3.1},RASTELO:{e:1.35,frente:2.5,eixo:3},E_CARRETEL:{e:2.6,frente:1.5,eixo:1.7},E_CALC:{e:1,frente:3.84,eixo:3.7}};
+const IMP={ARADO:{e:1.5,frente:1.8,eixo:1.9},PLANTADEIRA:{e:1.05,frente:.75,eixo:.9},CARRETA:{e:1,frente:2.62,eixo:3.1},RASTELO:{e:1.35,frente:2.5,eixo:3},E_CARRETEL:{e:2.6,frente:1.5,eixo:1.7},E_CALC:{e:1,frente:3.84,eixo:3.7},E_GRADE:{e:1,frente:2.55,eixo:2.9}};
 /* cada serviço usa máquinas em 3D, que viram junto com o caminho: o implemento que o trator puxa,
    ou a máquina que anda sozinha (colhedoras e caminhão toreiro). A chave é o número da máquina. */
-const MAQ3D={m5:'ARADO',m6:'E_CALC',m7:'ARADO',m9:'E_CALC',m10:'E_PULV',m15:'ARADO',m16:'PLANTADEIRA',m20:'CARRETA',m22:'E_CARRETEL',m23:'RASTELO',m24:'RASTELO',m25:'RASTELO',
+const MAQ3D={m5:'E_GRADE',m6:'E_CALC',m7:'ARADO',m9:'E_CALC',m10:'E_PULV',m15:'ARADO',m16:'PLANTADEIRA',m20:'CARRETA',m22:'E_CARRETEL',m23:'RASTELO',m24:'RASTELO',m25:'RASTELO',
  m14:'COLHEITADEIRA',m26:'COLHEITADEIRA',m27:'E_TORAS'};
 const sozinha=n=>n==='COLHEITADEIRA'||n==='E_TORAS'||n==='E_PULV';
 let ren,cv,cena,cam,erro=false,hud,pad,velo,lv,cabine,volante,moldura,mini,barra,ajudaEl;
@@ -40,7 +40,7 @@ const tex=arq=>{if(!texs[arq]){const t=texs[arq]=tl.load('faz/'+arq);t.encoding=
 const img=n=>{if(!imgs[n]){const i=imgs[n]=new Image();i.src='faz/'+n+'.jpg'}return imgs[n]};
 
 /* ---------- modelos (chegam como script, também para quem abre pelo link público) ---------- */
-const ARQ={COLHEITADEIRA:'colheitadeira',TRATOR:'trator',ARADO:'arado',PLANTADEIRA:'plantadeira',CARRETA:'carreta',RASTELO:'rastelo',ROCADEIRA:'rocadeira',CELEIRO:'celeiro',SILO:'silo3d',E_TORAS:'e-toras',E_PULV:'e-pulv',E_CALC:'e-calc',E_CARRETEL:'e-carretel'},modelos={},pedidos={};
+const ARQ={COLHEITADEIRA:'colheitadeira',TRATOR:'trator',ARADO:'arado',PLANTADEIRA:'plantadeira',CARRETA:'carreta',RASTELO:'rastelo',ROCADEIRA:'rocadeira',CELEIRO:'celeiro',SILO:'silo3d',E_TORAS:'e-toras',E_PULV:'e-pulv',E_CALC:'e-calc',E_GRADE:'e-grade',E_CARRETEL:'e-carretel'},modelos={},pedidos={};
 const tinta={value:new T.Color(COR.colG)};
 function pedir(n){if(pedidos[n])return;pedidos[n]=true;
  new Promise((ok,nao)=>{const sc=document.createElement('script');sc.src=`faz/${ARQ[n]}-modelo.js`;sc.onload=ok;sc.onerror=nao;document.head.append(sc)}).then(()=>{
