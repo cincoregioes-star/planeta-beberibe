@@ -95,10 +95,17 @@ function fachada(x,z,h){const L=38,A=L*600/1341,g=new T.Group();g.position.set(x
  const tx=new T.TextureLoader().load('faz/loja-fachada.webp');tx.encoding=T.sRGBEncoding;
  const f=new T.Mesh(new T.PlaneGeometry(L,A),new T.MeshBasicMaterial({map:tx,transparent:true,alphaTest:.4}));f.position.set(0,A/2,0);g.add(f);
  solidoDe(paredes,x,z,h);cena.add(g)}
-function montarVendas(){for(const v of vendas){const[x,z]=v.q,h=v.rumo;
- const chao=new T.Mesh(new T.CircleGeometry(12,24),new T.MeshLambertMaterial({color:0x6d6a63}));chao.rotation.x=-PI/2;chao.position.set(x,.07,z);cena.add(chao);
- E('mercado').then(m=>{if(!m)return;const c=m.clone(true),b=new T.Box3().setFromObject(c),t=b.getSize(new T.Vector3());c.scale.multiplyScalar(11/Math.max(t.x,t.z));const bx=x-Math.sin(h)*12,bz=z-Math.cos(h)*12;solidoDe(c,bx,bz,h);c.position.set(bx,0,bz);c.rotation.y=h;cena.add(c)});
- rotulo('Venda da safra · '+v.nome,x-Math.sin(h)*12,9.5,z-Math.cos(h)*12,13,'#2f6b2f')}}
+/* cada ponto de venda tem a sua fachada gerada no Flow: [arquivo, largura na tela, largura e altura da imagem] */
+const PREDIO={sede:['venda-sede',24,1329,673],parajuru:['venda-parajuru',34,1326,570],itapeim:['venda-itapeim',38,1302,447]};
+function montarVendas(){for(const v of vendas){const[x,z]=v.q,h=v.rumo,[arq,L,w,a]=PREDIO[v.pv],A=L*a/w,bx=x-Math.sin(h)*13,bz=z-Math.cos(h)*13;
+ const chao=new T.Mesh(new T.CircleGeometry(12,24),new T.MeshLambertMaterial({color:0x3d3b37}));chao.rotation.x=-PI/2;chao.position.set(x,.07,z);cena.add(chao);
+ const g=new T.Group();g.position.set(bx,0,bz);g.rotation.y=h;
+ const corpo=new T.Mesh(new T.BoxGeometry(L*(v.pv==='sede'?.82:.5),A*(v.pv==='itapeim'?.4:.6),8),new T.MeshLambertMaterial({color:{sede:0xc9bda4,parajuru:0x4d7398,itapeim:0xd8d8d4}[v.pv]}));
+ corpo.position.set(v.pv==='sede'?0:-L*.17,corpo.geometry.parameters.height/2,-4.1);g.add(corpo);
+ const tx=new T.TextureLoader().load('faz/'+arq+'.webp');tx.encoding=T.sRGBEncoding;
+ const f=new T.Mesh(new T.PlaneGeometry(L,A),new T.MeshBasicMaterial({map:tx,transparent:true,alphaTest:.4,side:T.DoubleSide}));f.position.set(0,A/2,0);g.add(f);
+ const muro=new T.Mesh(new T.BoxGeometry(L*.9,4,9));muro.position.set(0,2,-4.1);solidoDe(muro,bx,bz,h);cena.add(g);
+ rotulo('Venda da safra · '+v.nome,bx,A+2.5,bz,13,'#2f6b2f')}}
 function montarPatio(){const[x,z]=patio.q,h=patio.rumo,em=(lado,frente)=>[x+Math.cos(h)*lado+Math.sin(h)*frente,z-Math.sin(h)*lado+Math.cos(h)*frente];
  const chao=new T.Mesh(new T.PlaneGeometry(36,30),new T.MeshLambertMaterial({color:0x34363a}));chao.rotation.set(-PI/2,0,h);chao.position.set(x,.06,z);cena.add(chao);
  const[lx,lz]=em(0,-24);fachada(lx,lz,h);
@@ -132,7 +139,7 @@ function montar(){
   C('celeiro').then(m=>{if(!m)return;const c=m.clone(true);c.scale.setScalar(.95);solidoDe(c,f.q[0],f.q[1],f.rumo);c.position.set(f.q[0],0,f.q[1]);c.rotation.y=f.rumo;cena.add(c)});
   rotulo('Fazenda de '+d.nome,f.q[0],15,f.q[1],24,d.cor);
   const grandes=[['igreja',.42],['sobrado',.85],['casario',.75],['mercearia',.7],['posto',.9]];
-  f.casas.forEach(v=>{if(v.i<5){const[n,e]=grandes[v.i];fixar(n,v.q[0],v.q[1],v.rumo,e)}else{const n=casas[v.i%casas.length];fixar(n,v.q[0],v.q[1],v.rumo,v.i%casas.length>3?6:9)}})}
+  f.casas.forEach(v=>{if(vendas.some(p=>Math.hypot(v.q[0]-p.q[0]+Math.sin(p.rumo)*13,v.q[1]-p.q[1]+Math.cos(p.rumo)*13)<30))return;if(v.i<5){const[n,e]=grandes[v.i];fixar(n,v.q[0],v.q[1],v.rumo,e)}else{const n=casas[v.i%casas.length];fixar(n,v.q[0],v.q[1],v.rumo,v.i%casas.length>3?6:9)}})}
  montarPatio();montarVendas();
  /* cabanas na praia e cata-ventos no litoral */
  costaP.forEach(([x,z],i)=>{const livre=longeDe([x,z+30],ruas,14)&&longeDe([x,z+30],[trilhoP],14)&&longeDe([x,z+30],[pontos.map(p=>p.q)],14);
@@ -433,5 +440,5 @@ function abrir(o){op=o;if(!el)interface_();
 function fechar(lote){aberta=false;el.style.display='none';for(const k in tecla)tecla[k]=0;Som.parar_tudo();op.aoSair(lote,eu&&eu.tipo)}
 /* retira no pátio um veículo comprado enquanto a estrada está aberta */
 function retirar(tipo){cena.remove(eu.g);eu=veiculo(tipo);pos=patio.q.slice();rumo=patio.rumo;vel=0;leme=0;auto=false;rota=null;destino=null;farol.visible=false;modoEu=true;convite=true;cartao.style.display='none';cartaoPreso=false;Som.toca('engate');dizer('Veículo retirado. Escolha o destino em 📍.')}
-return{abrir,peca,retirar,sair:()=>fechar(),ativa:()=>aberta,estado:()=>({estacao:(()=>{const v=trilhoC.getPointAt(estacaoS/trilhoL),t=trilhoC.getTangentAt(estacaoS/trilhoL);return{p:[v.x,v.z],h:Math.atan2(t.x,t.z)}})(),pos,rumo,vel,auto,rota,destino,trem,transito,pontos,fazendas,cruzamentos,nos,eu,set(o){if(o.pos)pos=o.pos;if(o.rumo!==undefined){rumo=o.rumo;olhar=null}if(o.cartao)cartaoPreso=true;if(o.vel!==undefined)vel=o.vel;if(o.espera!==undefined)espera=o.espera}})};
+return{abrir,peca,retirar,sair:()=>fechar(),ativa:()=>aberta,estado:()=>({estacao:(()=>{const v=trilhoC.getPointAt(estacaoS/trilhoL),t=trilhoC.getTangentAt(estacaoS/trilhoL);return{p:[v.x,v.z],h:Math.atan2(t.x,t.z)}})(),pos,rumo,vel,auto,rota,destino,trem,transito,pontos,fazendas,vendas,cruzamentos,nos,eu,set(o){if(o.pos)pos=o.pos;if(o.rumo!==undefined){rumo=o.rumo;olhar=null}if(o.cartao)cartaoPreso=true;if(o.vel!==undefined)vel=o.vel;if(o.espera!==undefined)espera=o.espera}})};
 })();

@@ -370,6 +370,7 @@ function quadro(antes,o){
  if(S.imp){const h=engate(S.veic),noCampo=S.fase==='campo',alto=S.op==='carregar'||S.baixo&&(S.manual||Math.abs(S.veic.g.position.z)<L/2+4.5)?0:.55;
   const[dx,dz]=puxar(S.imp,h[0],h[1],S.veic.g.rotation.y,S.chega?.55:alto);girar(S.imp,ds,0);
   if(noCampo&&!alto&&liga&&(ds>0||!S.manual)){const m=S.imp.I.frente*S.imp.I.e*.8;trabalhar(h[0]-dx*m,h[1]-dz*m,dx,dz,c.lw*1.04)}}
+if(S.img?.pedra&&S.op==='img'&&S.fase==='campo'&&liga&&!o.parado&&Math.abs(ds)>.001&&performance.now()-(S.tPedra||0)>3800){S.tPedra=performance.now();Som.toca('pedras',.6)}
 if(S.op==='img'&&S.fase==='campo'&&liga&&(!S.manual||Math.abs(ds)>.001)){const g=S.veic.g,fx=Math.sin(g.rotation.y),fz=Math.cos(g.rotation.y);
   if(Math.abs(g.position.z)<L/2+3)trabalhar(g.position.x-fx*2,g.position.z-fz*2,fx,fz,c.lw*1.1)}
 if(S.op==='rocar'&&S.fase==='campo'&&liga&&(!S.manual||Math.abs(ds)>.001)){const g=S.veic.g,fx=Math.sin(g.rotation.y),fz=Math.cos(g.rotation.y);

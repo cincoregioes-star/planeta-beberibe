@@ -90,7 +90,7 @@ const OPS={
  triturar:{n:'Triturar a palha (cobertura do solo)',maq:'tritur',pode:s=>!s.cult&&s.solo==='palhada'&&!s.triturado,fim:s=>{s.triturado=true;s.coberto=true;s.mo=Math.min(5,s.mo+.25);s.mato=Math.min(s.mato,8)}},
  capinar:{n:'Capina mecânica (entre as linhas)',maq:'capin',pode:s=>s.cult&&s.mato>10&&s.mato<=65&&!CULT[s.cult].perene,fim:s=>{s.mato=8}},
  toras:{n:'Carregar e levar as toras ao pátio',maq:'toreiro',pode:s=>s.toras>0,fim:(s,l)=>{S.patio=(S.patio||0)+s.toras;aviso(`${l.n}: ${s.toras.toFixed(0)} t de toras no pátio. Venda ou serre em Silo e mercado.`);s.toras=0}},
- pedra:{n:'Catar pedras',maq:'pedra',pode:s=>(s.pedra||s.miudas)&&!s.cult,fim:s=>{s.pedra=false;s.miudas=false}},
+ pedra:{n:'Catar pedras',maq:'pedra',pode:s=>(s.pedra||s.miudas)&&!s.cult,fim:s=>{s.pedra=false;s.miudas=false;Som.toca('pedras')}},
  roca:{n:'Roçar o mato',maq:'roca',pode:s=>s.mato>15&&!s.cult,fim:s=>{s.mato=12}},
  sub:{n:'Subsolar (descompactar)',maq:'sub',pode:s=>(s.compact||s.precisaArar)&&!s.cult&&!s.pedra,fim:s=>{s.compact=false;s.precisaArar=false}},
  calc:{n:'Calagem (calcário)',maq:'calc',ins:420,pode:s=>s.ph<6.8||(s.semCalc||0)>=3,fim:s=>{s.ph=Math.min(7,+(s.ph+.6).toFixed(1));s.calcado=true;s.semCalc=0}},
@@ -318,13 +318,13 @@ const IMG3={grade:[10,11,'s-gradeado',1],sub:[9.5,11,'s-arado',1],calc:[10,10,'s
 function imagem3(j,h){const[larg,faixas,para,corta]=IMG3[j.maq],v=vista(),s=S.lotes[j.l],
  colhe=j.op.startsWith('colher:'),mato=j.op==='herb'&&!s.cult;
  h.solo=v.solo;h.lavoura=v.lavoura;h.titulo=getOp(j).n;
- h.img={arq:'m'+MAQ[j.maq].m,larg,faixas,para:j.op==='organ'||(j.maq==='calc'&&s.cult)?null:para,corta:!!(corta||mato),broto:j.maq==='plantMd'};
+ h.img={arq:'m'+MAQ[j.maq].m,larg,faixas,para:j.op==='organ'||(j.maq==='calc'&&s.cult)?null:para,corta:!!(corta||mato),broto:j.maq==='plantMd',pedra:j.maq==='pedra'};
  return h}
 /* treino e contrato: o talhão de cada serviço antes de começar */
 const ANTES={grade:['s-arado'],sub:['s-bruto'],calc:['s-gradeado'],adub:['s-plantado','milho'],pulv:['s-plantado','milho'],irrig:['s-plantado','feijao'],pedra:['s-bruto'],colC:['s-plantado','cana'],colMd:['s-plantado','mandioca'],plantMd:['s-gradeado'],rolo:['s-plantado','milho'],tritur:['s-palhada'],capin:['s-plantado','milho'],colF:['s-plantado','eucalipto'],toreiro:['s-palhada','toras']};
 function cenaImg(h,maq,titulo){const[larg,faixas,para,corta]=IMG3[maq],[solo,c]=ANTES[maq],P=c&&PLANTA[c],u=P&&P[P.length-1];
  h.op='img';h.titulo=titulo;h.solo=solo;h.lavoura=c?{img:'p-'+c+(P.length>1?2:''),h:u[0],a:u[1],d:u[2]}:null;
- h.img={arq:'m'+MAQ[maq].m,larg,faixas,para,corta:!!corta,broto:maq==='plantMd'};return h}
+ h.img={arq:'m'+MAQ[maq].m,larg,faixas,para,corta:!!corta,broto:maq==='plantMd',pedra:maq==='pedra'};return h}
 const T3={img:170,carregar:170,arar:170,plantar:170,colher:140,rocar:180,enfardar:170},NOME3={carregar:'Colhendo',arar:'Arando',plantar:'Plantando',colher:'Colhendo',rocar:'Roçando',enfardar:'Recolhendo a palha'};
 const tipo3=j=>IMG3[j.maq]?'img':j.op==='arar'?'arar':j.op==='roca'?'rocar':j.op==='enfardar'?'enfardar':/^plantar:(milho|feijao|arroz|melancia|cana|caju|coco)$/.test(j.op)?'plantar':/^colher:(milho|feijao|arroz)$/.test(j.op)&&/^col[GMA]$/.test(j.maq)?'colher':/^colher:(mandioca|melancia|caju|coco)$/.test(j.op)?'carregar':null;
 const tamanho=ha=>ha<=6?1.35:ha<=30?1.7:2.1;
@@ -514,7 +514,7 @@ const precoNo=(p,k)=>Math.round(S.precos[k]*PONTOS[p][1]*(1+.05*Math.sin(data().
 function venda(p,tipo){const cap=cargaDe(tipo);return{nome:PONTOS[p][0],cap,
  motivo:cap?'':/^trator/.test(tipo)?'O trator precisa de carreta para levar carga (compre em Implementos).':'Este veículo não leva carga. Venha de picape, trator com carreta ou caminhão.',
  itens:Object.entries(S.silo).filter(([k,t])=>t>=.05).map(([k,t])=>({k,n:CULT[k].n,tem:+t.toFixed(1),leva:+Math.min(t,cap).toFixed(1),preco:precoNo(p,k)}))}}
-function entregar(p,tipo,k){const t=Math.min(S.silo[k]||0,cargaDe(tipo));if(t<=0)return false;const v=t*precoNo(p,k);S.din+=v;S.silo[k]-=t;if(S.silo[k]<.05)delete S.silo[k];Som.toca('comprar');aviso(`${PONTOS[p][0]}: ${t.toFixed(1)} t de ${CULT[k].n} por ${R(v)}.`);salvar();hud();return true}
+function entregar(p,tipo,k){const t=Math.min(S.silo[k]||0,cargaDe(tipo));if(t<=0)return false;const v=t*precoNo(p,k);S.din+=v;S.silo[k]-=t;if(S.silo[k]<.05)delete S.silo[k];Som.toca('moedas');aviso(`${PONTOS[p][0]}: ${t.toFixed(1)} t de ${CULT[k].n} por ${R(v)}.`);salvar();hud();return true}
 const meusVeiculos=()=>[...Object.keys(S.trat).map(k=>'trator'+k),...(['colG','colM','colA'].some(k=>S.frota[k]!==undefined)?['colheitadeira']:[]),...(S.frota.roca!==undefined?['rocadeira']:[]),...(S.frota.caminhao!==undefined?['caminhao']:[]),...Object.keys(S.carros||{})];
 /* dirigir entre os distritos com o que foi comprado */
 function estrada(patio){mod.style.display='none';Campo3D.mostrar(false);el.classList.remove('fdir');Som.parar_tudo();
@@ -576,7 +576,7 @@ el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  else if(a==='func'){S.func=Math.max(0,Math.min(8,S.func+ +p));telas.frota()}
  else if(a==='epi'){if(gasta(900)){S.epi=true;telas.frota()}}
  else if(a==='silomais'){if(gasta(60000)){S.capSilo+=300;telas.silo()}}
- else if(a==='venderg'){const v=S.silo[p]*S.precos[p]*.9;S.din+=v;aviso(`Venda de ${CULT[p].n}: ${R(v)}`);delete S.silo[p];telas.silo()}
+ else if(a==='venderg'){const v=S.silo[p]*S.precos[p]*.9;S.din+=v;Som.toca('moedas');aviso(`Venda de ${CULT[p].n}: ${R(v)}`);delete S.silo[p];telas.silo()}
  else if(a==='toras'){const v=(S.patio||0)*S.precos.eucalipto*(S.frota.toreiro!==undefined?1:.9);S.din+=v;S.patio=0;aviso(`Venda de toras: ${R(v)}`);telas.silo()}
  else if(a==='serrar'){Sitio.serrar(S.patio||0);aviso(`${(S.patio||0).toFixed(0)} t de toras foram para a serraria.`);S.patio=0;telas.silo()}
  else if(a==='emp'){if(S.divida<500000){S.din+=+p;S.divida+=+p}else toast('Limite de crédito atingido.');telas.banco()}
