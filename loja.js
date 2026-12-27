@@ -27,7 +27,7 @@ function montar(){const st=document.createElement('style');st.textContent=CSS;do
  cam=new T.PerspectiveCamera(34,1,.1,200);palco=new T.Group();cena.add(palco);
  el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const[a,p]=(b.dataset.l||'').split(/:(.*)/);
   if(a==='sair'){fechar();op.sair&&op.sair()}else if(a==='aba'){aba=p;sel=null;pintar()}else if(a==='sel'){sel=p;pintar()}
-  else if(a==='comprar'){if(op.comprar(p))pintar()}else if(a==='vender'){if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Toque de novo para vender'}else if(op.vender(p))pintar()}
+  else if(a==='comprar'){if(op.comprar(p))pintar();else{b.textContent='❌ Saldo insuficiente';setTimeout(()=>{b.textContent='🛒 Comprar'},1600)}}else if(a==='vender'){if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Toque de novo para vender'}else if(op.vender(p))pintar()}
   else if(a==='revisar'){if(op.revisar(p))pintar()}
   else if(a==='retirar'){fechar();op.retirar(p)}else if(a==='implementos'){fechar();op.implementos(aba)}});
  cv.addEventListener('pointerdown',e=>{arrasto=e.clientX;cv.setPointerCapture(e.pointerId)});

@@ -17,3 +17,5 @@ Sons de trem, buzinas, chuva, trovão e animais: Mixkit (Mixkit License). Sino: 
 ## Concessionária
 
 Loja de tratores, colheitadeiras e caminhonetes em 3D (botão 🏬 Concessionária). A loja também existe no mapa da sede: dá para ir dirigindo até ela e entrar.
+
+Som de saldo insuficiente: arquivo de efeito baixado pelo autor (error-126627).

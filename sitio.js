@@ -54,7 +54,7 @@ const fmt=v=>v.toLocaleString('pt-BR',{maximumFractionDigits:v<20?1:0});
 function guarda(k,q){const s=st();if(k==='mandioca'&&s.inst.farinha){soma(s.prod,'mandioca_t',q);return 'guardada para a casa de farinha'}
  if(k==='caju'&&s.inst.castanha){soma(s.prod,'caju_t',q);return 'guardada para a fábrica de castanha'}return null}
 function alimentar(kg){const S=A.S(),t=kg/1000,tem=S.silo.milho||0,usa=Math.min(tem,t);if(usa){S.silo.milho-=usa;if(S.silo.milho<.001)delete S.silo.milho}
- const custo=(t-usa)*S.precos.milho*1.15;if(custo>S.din)return false;S.din-=custo;return true}
+ const custo=(t-usa)*S.precos.milho*1.15;if(custo>S.din){Som.toca('erro');return false}S.din-=custo;return true}
 function dia(){const S=A.S(),s=st(),{m,d}=A.data();
  for(const[k,r]of Object.entries(s.reb)){const b=BICHOS[k];if(!r.n)continue;
   const comeu=alimentar(b.come*r.n);r.limpo=(r.limpo??0)+1;r.vac=(r.vac??0)+1;
@@ -142,7 +142,7 @@ function estoque(){const s=st(),itens=Object.entries(PRODS).filter(([k])=>(s.pro
   `${bt('atacado:'+k,'Atacado')}${s.inst.feira?' '+bt('banca:'+k,'Para a banca'):''}`)).join(''):'<p>Estoque vazio. Crie animais, plante na estufa ou beneficie a colheita.</p>'))}
 function missoes(){const s=st();A.abrirMod('<h3>Missões</h3>'+MISS.map(([id,n,p])=>A.lin(null,(s.miss[id]?'✅ ':'⬜ ')+n,'Prêmio '+A.R(p),'')).join(''))}
 function acao(a){const[c,k,q]=a.split(':'),S=A.S(),s=st();
- const gasta=v=>{if(S.din<v){A.toast('Dinheiro insuficiente.');return false}S.din-=v;return true};
+ const gasta=v=>{if(S.din<v){Som.toca('erro');A.toast('Dinheiro insuficiente.');return false}S.din-=v;return true};
  if(c==='foco')foco=k;
  else if(c==='inst'){if(gasta(INST[k].p)){s.inst[k]=1;A.aviso(INST[k].n+': pronto!')}}
  else if(c==='compra'){const b=BICHOS[k],r=s.reb[k]??={n:0},n=Math.min(+q,b.cap-r.n);if(!n)A.toast('Lotado.');else if(gasta(n*b.p)){if(!r.n)Object.assign(r,{saude:100,limpo:0,vac:0,idade:0,pronto:false});r.n+=n}}

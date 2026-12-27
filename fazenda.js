@@ -149,7 +149,7 @@ function iniciar(lid,opk){const l=lote(lid),s=S.lotes[lid],op=getOp({op:opk});
  if(S.chove&&(op.colher||/^(herb|inset|fung)$/.test(opk)))return toast('Está chovendo: espere o tempo abrir para '+(op.colher?'colher.':'pulverizar.'));
  if(op.colher&&s.carencia>0)return toast(`Carência do defensivo: espere ${Math.ceil(s.carencia)} dia(s) para colher.`);
  const own=maqPropria(op,tratorSel),id=own||op.maq,c=custo(l,{...op,maq:id},!!own);
- if(S.din<c)return toast('Dinheiro insuficiente. Veja o empréstimo no Banco.');
+ if(S.din<c)return Som.toca('erro'),toast('Dinheiro insuficiente. Veja o empréstimo no Banco.');
  S.din-=c;s.custo+=c;
  let vel=id?MAQ[id].vel:(op.vel||4);if(own&&S.frota[own]<30)vel*=.6;if(own&&(tratorSel?tratorSel==='3':Object.keys(S.trat).includes('3')))vel*=1.3;
  S.jobs.push({trator:tratorSel,l:lid,op:opk,maq:id,own:!!own,dur:Math.max(id?4:1,l.ha/vel),t:0});
@@ -490,13 +490,13 @@ function itensLoja(){const l=Object.entries(CARROS).map(([k,c])=>({id:'c:'+k,aba
 function ajustaTrator(){if(S.trat[tratorSel]===undefined){const o=Object.keys(S.trat).sort().pop();if(o)tratorSel=o}}
 function concessionaria(daEstrada){const veio=()=>daEstrada&&Estrada.ativa();
  const ok=typeof Loja!=='undefined'&&Loja.abrir({itens:itensLoja,saldo:()=>S.din,
-  comprar:id=>{const it=itensLoja().find(i=>i.id===id);if(!it||it.meu)return false;if(S.din<it.preco){toast('Dinheiro insuficiente.');return false}S.din-=it.preco;const[c,k]=id.split(':');
+  comprar:id=>{const it=itensLoja().find(i=>i.id===id);if(!it||it.meu)return false;if(S.din<it.preco){Som.toca('erro');toast('Dinheiro insuficiente.');return false}S.din-=it.preco;const[c,k]=id.split(':');
    if(c==='c')(S.carros??={})[k]=100;else if(c==='t')S.trat[k]=100;else S.frota[k]=100;ajustaTrator();Som.toca('comprar');salvar();hud();toast(`Compra feita: ${it.nome}. Está no pátio.`);return true},
   retirar:id=>{const it=itensLoja().find(i=>i.id===id);if(!it)return;if(it.tipo.startsWith('trator'))tratorSel=it.tipo.slice(6);if(veio())Estrada.retirar(it.tipo);else estrada(it.tipo)},
   vender:id=>{const it=itensLoja().find(i=>i.id===id);if(!it||!it.meu)return false;const[c,k]=id.split(':');
    S.din+=it.venda;if(c==='c')delete S.carros[k];else if(c==='t')delete S.trat[k];else{delete S.frota[k];delete S.esteira[k]}
    ajustaTrator();salvar();hud();toast(`Vendido: ${it.nome} por ${R(it.venda)}.`);return true},
-  revisar:id=>{const it=itensLoja().find(i=>i.id===id),k=id.split(':')[1];if(!it||!it.revisao||S.din<it.revisao)return false;S.din-=it.revisao;S.frota[k]=100;salvar();hud();return true},
+  revisar:id=>{const it=itensLoja().find(i=>i.id===id),k=id.split(':')[1];if(!it||!it.revisao)return false;if(S.din<it.revisao){Som.toca('erro');toast('Dinheiro insuficiente.');return false}S.din-=it.revisao;S.frota[k]=100;salvar();hud();return true},
   implementos:aba=>{if(veio())Estrada.sair();lojaCat=aba==='colheita'?'colh':'solo';lojaSel=null;loja()},
   sair:()=>{hud();sujo=true;
    /* se vendeu o veículo que estava dirigindo, volta para a picape da fazenda */
@@ -520,7 +520,7 @@ el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.op){iniciar(atualL,b.dataset.op);const j=S.jobs.find(j=>j.l===atualL&&j.op===b.dataset.op);
   if(j){if(tipo3(j))j.dirigir=true;else toast(j.maq?'Essa máquina ainda não tem modelo 3D: o ajudante está fazendo o serviço.':'Serviço manual: a equipe está trabalhando no lote.')}return painel(),hud()}
  const[a,p]=(b.dataset.a||'').split(':'),l=atualL&&lote(atualL);if(b.closest('.fbar'))cx.scrollTop=0;
- const gasta=v=>{if(S.din<v){toast('Dinheiro insuficiente.');return false}S.din-=v;return true};
+ const gasta=v=>{if(S.din<v){Som.toca('erro');toast('Dinheiro insuficiente.');return false}S.din-=v;return true};
  if(a==='sair'){fechar();return}
  if(a==='fechar')mod.style.display='none';
  else if(a.startsWith('vel')){vel=+a[3];el.querySelectorAll('[data-a^=vel]').forEach(x=>x.classList.toggle('on',x===b))}
