@@ -452,11 +452,13 @@ if(S.op==='rocar'&&S.fase==='campo'&&liga&&(!S.manual||Math.abs(ds)>.001)){const
  if(hud.textContent!==txt)hud.textContent=txt;
  const pilotando=S.op!=='ver';velo.style.display=pilotando?'block':'none';
  if(pilotando){const kmh=Math.round(S.manual?Math.abs(S.v)*3.6:S.chega?54:0),html=`<b style="font-size:22px;display:block;line-height:1">${S.manual||S.chega?kmh:'AUTO'}</b>${S.manual||S.chega?'km/h':'ajudante'}${S.v<0&&S.manual?' · ré':''}${S.manual?(S.cruz?' · piloto '+S.vCruz:' · manual'):''}<br>⛽ ${Math.round(combust*100)}%${S.insumo!==null&&S.manual?` · carga ${Math.round(S.insumo*100)}%`:''}`;if(velo.innerHTML!==html)velo.innerHTML=html}
- const estreito=o.area.w<560,dirR=o.W-o.area.x-o.area.w+8,topo=o.area.y;
- mini.style.display=pilotando&&!estreito?'block':'none';mini.style.right=dirR+'px';mini.style.top=(topo+138)+'px';if(!estreito&&pilotando&&(S.nm=(S.nm||0)+1)%4===0)mapa(x,z,rumo);
- for(const b of pad.children){const id=b.dataset.c;if(id==='p1'||id==='p3'){b.style.right=dirR+'px';b.style.top=((estreito?96:62)+(id==='p3'?38:0))+'px'}else if(id==='ajuda'){b.style.right=(dirR+104)+'px';b.style.top=(estreito?96:62)+'px'}else if(id==='pular')b.style.top=(estreito?176:96)+'px'}
- velo.style.right=(dirR+(estreito?0:150))+'px';hud.style.maxWidth=Math.max(160,o.area.w-(estreito?140:280))+'px';
- barra.style.display=S.manual?'flex':'none';barra.style.top=(estreito?174:52)+'px';barra.style.left=estreito?'112px':'108px';barra.style.right=estreito?'8px':'150px';
+ /* velocímetro, câmeras e mapa ficam juntos no canto de cima; o botão Esconder limpa a tela */
+ const estreito=o.area.w<560,dirR=8,topo=o.area.y,sem=!!lv.closest('#faz')?.classList.contains('fsem'),cima=estreito?96:8,esq=estreito?dirR:dirR+112;
+ mini.style.display=pilotando&&!estreito&&!sem?'block':'none';mini.style.right=dirR+'px';mini.style.top=(topo+8)+'px';
+ if(sem)velo.style.display='none';hud.style.display=sem?'none':'';if(!estreito&&pilotando&&(S.nm=(S.nm||0)+1)%4===0)mapa(x,z,rumo);
+ for(const b of pad.children){const id=b.dataset.c;if(id==='p1'||id==='p3'){b.style.right=esq+'px';b.style.top=(cima+(id==='p3'?38:0))+'px'}else if(id==='ajuda'){b.style.right=(esq+104)+'px';b.style.top=cima+'px'}else if(id==='pular')b.style.top=(estreito?176:96)+'px'}
+ velo.style.right=(estreito?dirR:esq+150)+'px';hud.style.maxWidth=Math.max(160,o.area.w-(estreito?140:280))+'px';
+ barra.style.display=S.manual?'flex':'none';barra.style.top=(estreito?174:52)+'px';barra.style.left=estreito?'112px':'108px';barra.style.right=estreito?'8px':'370px';
  for(const b of barra.children){const c=b.dataset.c;if(c==='ligar'){b.textContent=S.ligado?'⏻ Ligado':'⏻ Ligar';b.style.background=S.ligado?'#2f7d3a':'#0d1630d9'}
   if(c==='cruz'){b.textContent=`🎯 Piloto ${S.vCruz} km/h`;b.style.background=S.cruz?'#2f7d3a':'#0d1630d9'}
   if(c==='gps')b.style.background=S.gps?(S.travado?'#2f7d3a':'#9a6a12'):'#0d1630d9';
@@ -468,6 +470,7 @@ if(S.op==='rocar'&&S.fase==='campo'&&liga&&(!S.manual||Math.abs(ds)>.001)){const
   if(id==='imp'){if(S.fase!=='campo')b.style.display='none';b.textContent=(S.baixo?'⬆️ Levantar ':'⬇️ Abaixar ')+(colher?'plataforma':({arar:'arado',plantar:'plantadeira',enfardar:'ancinho',rocar:'lâmina',carregar:'colheita',img:'máquina'})[S.op])}
   if(id==='dirigir'&&S.prog>=1)b.style.display='none'}
  if(S.img?.arq==='m22'&&S.imp){jato(S.imp,performance.now()/1000);if(S.imp.jato)S.imp.jato.visible=S.fase==='campo'&&S.baixo&&!S.chega}
+ for(const b of pad.children)if(/^(p1|p3|ajuda|cam|cam2|gEsq|gDir|sobe|desce|mais|menos)$/.test(b.dataset.c)){if(sem)b.style.display='none';else if(/^(gEsq|gDir|sobe|desce|mais|menos)$/.test(b.dataset.c))b.style.display=''}
  ren.render(cena,cam);return true;
 }
 return{quadro,mostrar,falhou:()=>erro,manual:()=>!!S?.manual&&cv?.style.display!=='none',chegando:()=>!!S?.chega&&cv?.style.display!=='none',pronto:()=>!!S?.pronto,estado:()=>S,ouvir};

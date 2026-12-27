@@ -281,7 +281,7 @@ const css=document.createElement('style');css.textContent=`
 .flin{display:grid;grid-template-columns:64px 1fr auto;gap:10px;align-items:center;border-bottom:1px solid #26345c;padding:8px 0}
 .flin img{width:64px;height:64px;object-fit:contain}
 #ftoast{pointer-events:none;position:absolute;left:8px;top:104px;z-index:2;max-width:min(360px,90%);background:#0d1630f0;border-left:4px solid #ffc857;border-radius:8px;padding:8px 12px;display:none;font-size:14px}
-#faz.fdir .fpan{display:none}
+#faz.fdir .fpan,#faz.fsem .fpan,#faz.fsem .fguia{display:none!important}
 #bFaz{background:#2f7d3a;border-color:#6fe39a}
 .flin.sem{grid-template-columns:1fr auto}
 .fabas,.fprev,.fleg{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.fabas button.on,.fgrade button.on{background:#c8862a}
@@ -295,7 +295,7 @@ const css=document.createElement('style');css.textContent=`
 document.head.append(css);
 const el=document.createElement('section');el.id='faz';
 el.innerHTML=`<canvas></canvas><div class="fbar"><button data-a="sair">← Planeta</button><b>🚜 Safra Beberibe</b><span id="fdin"></span><span id="fdata"></span>
-<button data-a="vel0">⏸</button><button data-a="vel1" class="on">▶</button><button data-a="vel4">⏩</button><button data-a="som">🔊</button><button data-a="cam" class="on" title="Câmera acompanha a máquina">🎥</button>
+<button data-a="vel0">⏸</button><button data-a="vel1" class="on">▶</button><button data-a="vel4">⏩</button><button data-a="esconder" title="Esconder ou mostrar as informações da tela">👁<span> Esconder</span></button><button data-a="som">🔊</button><button data-a="cam" class="on" title="Câmera acompanha a máquina">🎥</button>
 <button data-a="concessionaria" title="Loja de máquinas e caminhonetes">🏬<span> Concessionária</span></button>
 <button data-a="estrada" title="Dirigir pela estrada">🛣️<span> Estrada</span></button><button data-a="aerea" title="Vista aérea">🛩️<span> Aérea</span></button><button data-a="sitio" title="Sítio">🏡<span> Sítio</span></button><button data-a="estoque" title="Estoque e feira">🧺<span> Estoque</span></button><button data-a="contratos" title="Contratos">📜<span> Contratos</span></button><button data-a="missoes" title="Missões">🏅<span> Missões</span></button><button data-a="mapa" title="Mapa das terras">📍<span> Mapa</span></button><button data-a="calendario" title="Calendário e previsão">📅<span> Calendário</span></button><button data-a="terras" title="Terras">🗺️<span> Terras</span></button><button data-a="frota" title="Máquinas e equipe">🚜<span> Máquinas e equipe</span></button><button data-a="silo" title="Silo e mercado">🌽<span> Silo e mercado</span></button><button data-a="banco" title="Banco">🏦<span> Banco</span></button><button data-a="hist" title="Relatórios">📋<span> Relatórios</span></button><button data-a="ajuda">❓</button></div>
 <div id="ftoast"></div><div class="fpan"></div><div class="fmod"><div class="fcx"></div></div>`;
@@ -353,7 +353,7 @@ const colh3d=()=>{if(Campo3D.falhou())return null;
 function ver3d(dt){const h=colh3d();if(!h){Campo3D.mostrar(false);el.classList.remove('fdir');return false}
  const man=Campo3D.manual();el.classList.toggle('fdir',man);
  const cel=cv.clientWidth<=700,topo=el.querySelector('.fbar').offsetHeight,W=cv.clientWidth,H=cv.clientHeight,
- area=man?{x:0,y:topo,w:W,h:H-topo}:{x:0,y:topo,w:cel?W:W-pan.offsetWidth-8,h:(cel?H-pan.offsetHeight-8:H)-topo},parado=!vel||mod.style.display==='grid';
+ area=man||el.classList.contains('fsem')?{x:0,y:topo,w:W,h:H-topo}:{x:0,y:topo,w:cel?W:W-pan.offsetWidth-8,h:(cel?H-pan.offsetHeight-8:H)-topo},parado=!vel||mod.style.display==='grid';
  if(h===demo&&!man&&!parado&&Campo3D.pronto()&&!Campo3D.chegando()){const p=demo.prog+dt*vel/(T3[h.op]*demo.tam*1.3);
   if(demo.contrato&&p>=1){pagarContrato(demo);return false}demo.prog=p%1}
  if(h.job&&Campo3D.pronto())delete h.job.dirigir;
@@ -534,6 +534,9 @@ function estrada(patio){mod.style.display='none';Campo3D.mostrar(false);el.class
  if(!ok)toast('Este aparelho não conseguiu abrir o modo estrada em 3D.')}
 function ver(id){cena='lote';atualL=id;dist=lote(id).d;mod.style.display='none';painel();hud();sujo=true}
 
+function esconder(sim){el.classList.toggle('fsem',sim);const b=el.querySelector('[data-a="esconder"]');b.classList.toggle('on',sim);b.querySelector('span').textContent=sim?' Mostrar':' Esconder';
+ try{localStorage.setItem('safra-esconder',sim?'1':'')}catch(e){}sujo=true}
+try{if(localStorage.getItem('safra-esconder'))esconder(true)}catch(e){}
 el.addEventListener('input',e=>{const k=e.target.dataset.vol;if(!k)return;VOL[k]=e.target.value/100;e.target.nextElementSibling.textContent=e.target.value+'%';
  try{localStorage.setItem('safra-volumes',JSON.stringify(VOL))}catch(x){}somMotor();tocarSom()});
 el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
@@ -547,6 +550,7 @@ el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  else if(a.startsWith('vel')){vel=+a[3];el.querySelectorAll('[data-a^=vel]').forEach(x=>x.classList.toggle('on',x===b))}
  else if(a==='cam'){camera=!camera;b.classList.toggle('on',camera)}
  else if(a==='som'){painelSom();tocarSom()}
+ else if(a==='esconder')esconder(!el.classList.contains('fsem'))
  else if(a==='mudo'){querSom=!querSom;el.querySelector('[data-a="som"]').textContent=querSom?'🔊':'🔇';tocarSom();painelSom()}
  else if(a==='demo'){cena='demo';novaDemo(p);pan2={x:0,y:0};zoom=1;mod.style.display='none'}
  else if(a==='estrada')estrada();else if(a==='concessionaria'){mod.style.display='none';concessionaria()}
