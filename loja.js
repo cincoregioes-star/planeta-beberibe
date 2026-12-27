@@ -27,7 +27,9 @@ function montar(){const st=document.createElement('style');st.textContent=CSS;do
  cam=new T.PerspectiveCamera(34,1,.1,200);palco=new T.Group();cena.add(palco);
  el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const[a,p]=(b.dataset.l||'').split(/:(.*)/);
   if(a==='sair'){fechar();op.sair&&op.sair()}else if(a==='aba'){aba=p;sel=null;pintar()}else if(a==='sel'){sel=p;pintar()}
-  else if(a==='comprar'){if(op.comprar(p))pintar()}else if(a==='retirar'){fechar();op.retirar(p)}else if(a==='implementos'){fechar();op.implementos()}});
+  else if(a==='comprar'){if(op.comprar(p))pintar()}else if(a==='vender'){if(!b.dataset.ok){b.dataset.ok=1;b.textContent='Toque de novo para vender'}else if(op.vender(p))pintar()}
+  else if(a==='revisar'){if(op.revisar(p))pintar()}
+  else if(a==='retirar'){fechar();op.retirar(p)}else if(a==='implementos'){fechar();op.implementos(aba)}});
  cv.addEventListener('pointerdown',e=>{arrasto=e.clientX;cv.setPointerCapture(e.pointerId)});
  cv.addEventListener('pointermove',e=>{if(arrasto===null)return;giro+=(e.clientX-arrasto)*.012;arrasto=e.clientX});
  cv.onpointerup=cv.onpointercancel=()=>arrasto=null}
@@ -50,10 +52,10 @@ function foto(tipo,img){if(fotos[tipo]){img.src=fotos[tipo];return}
    palco.remove(g);palco.children.push(...antigos);palco.rotation.y=ry;tamanho();const it=op.itens().find(i=>i.id===sel);if(it)mostrar(it)}
   el.querySelectorAll(`img[data-tipo="${tipo}"]`).forEach(i=>i.src=fotos[tipo])})}
 function pintar(){const todos=op.itens(),lista=todos.filter(i=>i.aba===aba);if(!lista.some(i=>i.id===sel))sel=lista[0]&&lista[0].id;
- el.querySelector('.topo').innerHTML=`<button data-l="sair">← Sair da loja</button><b>Concessionária Beberibe</b>`+ABAS.map(([k,n])=>`<button data-l="aba:${k}" class="${k===aba?'on':''}">${n}</button>`).join('')+`<button data-l="implementos">🔧 Implementos</button><span>Saldo: <b>${R(op.saldo())}</b></span>`;
+ el.querySelector('.topo').innerHTML=`<button data-l="sair">← Sair da loja</button><b>Concessionária Beberibe</b>`+ABAS.map(([k,n])=>`<button data-l="aba:${k}" class="${k===aba?'on':''}">${n}</button>`).join('')+`<button data-l="implementos">🔧 ${aba==='colheita'?'Outras colheitadeiras e plataformas':'Implementos'}</button><span>Saldo: <b>${R(op.saldo())}</b></span>`;
  const it=lista.find(i=>i.id===sel);if(!it)return;
  el.querySelector('.ficha').innerHTML=`<h3>${it.nome}</h3><div class="preco">${R(it.preco)}</div>`+it.ficha.map(([a,b])=>`<p><span>${a}</span><b>${b}</b></p>`).join('')+
-  (it.meu?`<p><span>Situação</span><b>✔ é seu</b></p><button class="comprar" data-l="retirar:${it.id}">🔑 Retirar no pátio e dirigir</button>`:`<button class="comprar" data-l="comprar:${it.id}">🛒 Comprar</button>${op.saldo()<it.preco?'<p><span>Falta</span><b>'+R(it.preco-op.saldo())+'</b></p>':''}`);
+  (it.meu?`<p><span>Situação</span><b>✔ é seu</b></p><button class="comprar" data-l="retirar:${it.id}">🔑 Retirar no pátio e dirigir</button>`+(it.revisao>=1?`<button data-l="revisar:${it.id}">🔧 Revisar ${R(it.revisao)}</button>`:'')+`<button data-l="vender:${it.id}">Vender ${R(it.venda)}</button>`:`<button class="comprar" data-l="comprar:${it.id}">🛒 Comprar</button>${op.saldo()<it.preco?'<p><span>Falta</span><b>'+R(it.preco-op.saldo())+'</b></p>':''}`);
  el.querySelector('.fila').innerHTML=lista.map(i=>`<button data-l="sel:${i.id}" class="${i.id===sel?'on':''}"><img data-tipo="${i.tipo}" alt=""><span>${i.meu?'✔ ':''}${i.nome}</span></button>`).join('');
  mostrar(it);lista.forEach(i=>foto(i.tipo,el.querySelector(`img[data-tipo="${i.tipo}"]`)))}
 function quadro(t){if(!aberta)return;requestAnimationFrame(quadro);const dt=Math.min(.1,(t-antes)/1000||0);antes=t;
