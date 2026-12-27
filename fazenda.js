@@ -86,19 +86,19 @@ const criar=l=>({solo:'bruto',ph:l.ph0,N:l.n0,P:l.n0-5,K:l.n0+5,um:40,mato:55,pe
 
 /* ---------- operações ---------- */
 const OPS={
- rolar:{n:'Passar o rolo (assentar a semente)',maq:'rolo',pode:s=>s.cult&&s.prog<.1&&!s.rolado,fim:s=>{s.rolado=true}},
- triturar:{n:'Triturar a palha (cobertura do solo)',maq:'tritur',pode:s=>!s.cult&&s.solo==='palhada'&&!s.triturado,fim:s=>{s.triturado=true;s.mo=Math.min(5,s.mo+.25);s.mato=Math.min(s.mato,8)}},
+ rolar:{n:'Passar o rolo (assentar a semente)',maq:'rolo',pode:s=>s.cult&&s.prog<.1&&!s.rolado,fim:s=>{s.rolado=true;s.miudas=false}},
+ triturar:{n:'Triturar a palha (cobertura do solo)',maq:'tritur',pode:s=>!s.cult&&s.solo==='palhada'&&!s.triturado,fim:s=>{s.triturado=true;s.coberto=true;s.mo=Math.min(5,s.mo+.25);s.mato=Math.min(s.mato,8)}},
  capinar:{n:'Capina mecânica (entre as linhas)',maq:'capin',pode:s=>s.cult&&s.mato>10&&!CULT[s.cult].perene,fim:s=>{s.mato=10}},
  toras:{n:'Carregar e levar as toras ao pátio',maq:'toreiro',pode:s=>s.toras>0,fim:(s,l)=>{S.patio=(S.patio||0)+s.toras;aviso(`${l.n}: ${s.toras.toFixed(0)} t de toras no pátio. Venda ou serre em Silo e mercado.`);s.toras=0}},
- pedra:{n:'Catar pedras',maq:'pedra',pode:s=>s.pedra&&!s.cult,fim:s=>s.pedra=false},
+ pedra:{n:'Catar pedras',maq:'pedra',pode:s=>(s.pedra||s.miudas)&&!s.cult,fim:s=>{s.pedra=false;s.miudas=false}},
  roca:{n:'Roçar o mato',maq:'roca',pode:s=>s.mato>15&&!s.cult,fim:s=>{s.mato=12}},
- sub:{n:'Subsolar (descompactar)',maq:'sub',pode:s=>s.compact&&!s.cult&&!s.pedra,fim:s=>{s.compact=false}},
+ sub:{n:'Subsolar (descompactar)',maq:'sub',pode:s=>(s.compact||s.precisaArar)&&!s.cult&&!s.pedra,fim:s=>{s.compact=false;s.precisaArar=false}},
  calc:{n:'Calagem (calcário)',maq:'calc',ins:420,pode:s=>s.ph<6.8,fim:s=>{s.ph=Math.min(7,+(s.ph+.6).toFixed(1));s.calcado=true}},
  gesso:{n:'Gessagem',maq:'calc',ins:260,pode:s=>!s.gesso,fim:s=>{s.gesso=true}},
- arar:{n:'Arar',maq:'arado',pode:s=>!s.cult&&!s.toras&&!s.pedra&&s.solo!=='arado',fim:s=>{s.solo='arado';s.mato=3;s.mo=Math.max(0,s.mo-.25)}},
- grade:{n:'Gradear',maq:'grade',pode:s=>!s.cult&&!s.toras&&!s.pedra&&s.solo!=='gradeado',fim:s=>{s.solo='gradeado';s.mato=Math.min(s.mato,5)}},
- adubar:{n:'Adubar (NPK)',maq:'adub',ins:950,pode:s=>true,fim:s=>{s.N=lim(s.N+30);s.P=lim(s.P+25);s.K=lim(s.K+25)}},
- organ:{n:'Adubo orgânico (esterco)',maq:'calc',ins:600,pode:s=>true,fim:s=>{s.N=lim(s.N+12);s.K=lim(s.K+8);s.mo=Math.min(5,s.mo+.6)}},
+ arar:{n:'Arar',maq:'arado',pode:s=>!s.cult&&!s.toras&&!s.pedra&&(s.solo!=='arado'||s.precisaArar),fim:s=>{s.solo='arado';s.precisaArar=false;pedrinhas(s,.3);s.mato=3;s.mo=Math.max(0,s.mo-.25)}},
+ grade:{n:'Gradear',maq:'grade',pode:s=>!s.cult&&!s.toras&&!s.pedra&&s.solo!=='gradeado',fim:s=>{s.solo='gradeado';pedrinhas(s,.12);s.mato=Math.min(s.mato,5)}},
+ adubar:{n:'Adubar (NPK)',maq:'adub',ins:950,pode:s=>(s.adubos||0)<2,fim:s=>{s.adubos=(s.adubos||0)+1;s.N=lim(s.N+30);s.P=lim(s.P+25);s.K=lim(s.K+25)}},
+ organ:{n:'Adubo orgânico (esterco)',maq:'calc',ins:600,pode:s=>(s.adubos||0)<2,fim:s=>{s.adubos=(s.adubos||0)+1;s.N=lim(s.N+12);s.K=lim(s.K+8);s.mo=Math.min(5,s.mo+.6)}},
  herb:{n:'Herbicida (mato)',maq:'pulv',ins:190,car:15,pode:s=>s.mato>10,fim:s=>{s.mato=3}},
  inset:{n:'Inseticida (inseto/ácaro)',maq:'pulv',ins:170,car:14,tipo:'inseticida',pode:s=>s.cult},
  fung:{n:'Fungicida (doença)',maq:'pulv',ins:210,car:14,tipo:'fungicida',pode:s=>s.cult},
@@ -108,9 +108,10 @@ const OPS={
  enfardar:{n:'Enfardar a palha (vender)',maq:'enfard',pode:s=>!s.cult&&s.solo==='palhada',fim:(s,l)=>{const v=l.ha*260;S.din+=v;s.solo='bruto';aviso('Fardos vendidos por '+R(v))}}};
 OPS.inset.fim=OPS.fung.fim=null;
 function opPlantar(k){const c=CULT[k];return{n:'Plantar '+c.n,maq:c.plant,ins:c.sem,cult:k,
- fim:(s)=>{s.direto=s.solo==='palhada';if(s.direto)s.mo=Math.min(5,s.mo+.3);s.cult=k;s.rolado=false;s.triturado=false;s.prog=0;s.soma=0;s.dias=0;s.maduro=0;s.saude=100;s.praga=null;s.solo='plantado';
+ fim:(s)=>{s.direto=s.solo==='palhada';if(s.direto){s.mo=Math.min(5,s.mo+.3);s.mato=Math.min(100,s.mato+12)}s.semArar=!!s.precisaArar;s.cult=k;s.rolado=false;s.triturado=false;s.prog=0;s.soma=0;s.dias=0;s.maduro=0;s.saude=100;s.praga=null;s.solo='plantado';
   const chuva=data().m>=0&&data().m<=4;if(!chuva&&lote(s.id).agua==='só chuva'&&!c.perene)aviso('Atenção: plantio fora da quadra chuvosa e sem irrigação.')}}}
 const opColher=c=>({n:'Colher '+CULT[c].n,maq:CULT[c].col[0],colher:c});
+const pedrinhas=(s,p)=>{if(!s.miudas&&Math.random()<p){s.miudas=true;aviso('Apareceram pedras miúdas: passe o rolo depois de plantar ou cate antes. Elas gastam as máquinas.')}};
 const getOp=(j)=>j.op.startsWith('plantar:')?opPlantar(j.op.slice(8)):j.op.startsWith('colher:')?opColher(j.op.slice(7)):OPS[j.op];
 
 /* alugar ou usar a própria */
@@ -125,7 +126,7 @@ const capacidade=()=>1+S.func;
 let tratorSel='1';
 if(S.trat[tratorSel]===undefined)tratorSel=Object.keys(S.trat).sort().pop()||'1';
 const CARGAS={rolo:['rolar'],tritur:['triturar'],capin:['capinar'],arado:['arar'],grade:['grade'],sub:['sub'],calc:['calc','gesso','organ'],adub:['adubar'],pulv:['herb','inset','fung','bio'],irrig:['irrig'],enfard:['enfardar'],pedra:['pedra'],roca:['roca']};
-const MOTIVO={rolo:'só logo depois de plantar',tritur:'só na palhada, depois da colheita',capin:'só em lavoura com mato',pedra:'não há pedras, ou o lote está plantado',roca:'sem mato alto, ou o lote está plantado',sub:'só em terra compactada, sem pedras e sem plantio',arar:'só em lote sem plantio, sem pedras e ainda não arado',grade:'só em lote sem plantio, sem pedras e ainda não gradeado',calc:'o pH já está alto',adub:'',pulv:'não há mato nem cultura para pulverizar',irrig:'este lote depende só da chuva',enfard:'só na palhada, depois da colheita'};
+const MOTIVO={rolo:'só logo depois de plantar',tritur:'só na palhada, depois da colheita',capin:'só em lavoura com mato',pedra:'não há pedras, ou o lote está plantado',adub:'já recebeu as 2 adubações desta safra',roca:'sem mato alto, ou o lote está plantado',sub:'só em terra compactada, sem pedras e sem plantio',arar:'só em lote sem plantio, sem pedras e ainda não arado',grade:'só em lote sem plantio, sem pedras e ainda não gradeado',calc:'o pH já está alto',pulv:'não há mato nem cultura para pulverizar',irrig:'este lote depende só da chuva',enfard:'só na palhada, depois da colheita'};
 const custoDe=k=>{const l=lote(atualL),op=getOp({op:k}),own=maqPropria(op,tratorSel);return`${R(custo(l,{...op,maq:own||op.maq},!!own))} · ${own?'sua (só diesel)':'aluguel'}`};
 function garagem(){const l=lote(atualL),s=S.lotes[l.id];if(!s)return;
  const cartao=(img,nome,sub,acao,motivo)=>`<button ${motivo?'disabled':acao} class="fimp"><img src="faz/m${img}.webp" alt=""><b>${nome}</b><small>${motivo||sub}</small></button>`;
@@ -133,8 +134,8 @@ function garagem(){const l=lote(atualL),s=S.lotes[l.id];if(!s)return;
  const imps=Object.entries(CARGAS).filter(([m])=>m!=='pulv').map(([m,ops])=>{const M=MAQ[m],pode=ops.filter(k=>OPS[k].pode(s,l));
   if(M.trator>+tratorSel)return cartao(M.m,M.n,'',"",'precisa de trator classe '+M.trator+' ou maior');
   return cartao(M.m,M.n,ops.length>1?'escolher a carga':custoDe(ops[0]),ops.length>1?`data-a="carga:${m}"`:`data-op="${ops[0]}"`,pode.length?'':MOTIVO[m])});
- const podePlantar=!s.cult&&!s.toras&&!s.pedra&&(s.solo==='gradeado'||s.solo==='palhada');
- imps.splice(2,0,cartao(MAQ.plant.m,'Plantadeira','escolher a semente','data-a="plantar"',podePlantar?'':s.toras?'leve as toras antes de plantar':'plante em terra gradeada ou na palhada'));
+ const podePlantar=!s.cult&&!s.toras&&!s.pedra&&(s.solo==='gradeado'||s.solo==='arado'||s.solo==='palhada');
+ imps.splice(2,0,cartao(MAQ.plant.m,'Plantadeira','escolher a semente','data-a="plantar"',podePlantar?'':s.toras?'leve as toras antes de plantar':'are ou gradeie antes (ou plante direto na palhada)'));
  let sozinhas='';
  if(s.cult){const k='colher:'+s.cult,M=MAQ[CULT[s.cult].col[0]];sozinhas+=cartao(M.m,M.n,custoDe(k),`data-op="${k}"`,s.prog<1?`${CULT[s.cult].n} ainda está em ${Math.round(s.prog*100)}%`:'')}
  else if(!s.toras)sozinhas+=cartao(MAQ.colG.m,'Colheitadeira','',"",'não há lavoura para colher');
@@ -153,7 +154,7 @@ function iniciar(lid,opk){const l=lote(lid),s=S.lotes[lid],op=getOp({op:opk});
  S.din-=c;s.custo+=c;
  let vel=id?MAQ[id].vel:(op.vel||4);if(own&&S.frota[own]<30)vel*=.6;if(own&&(tratorSel?tratorSel==='3':Object.keys(S.trat).includes('3')))vel*=1.3;
  S.jobs.push({trator:tratorSel,l:lid,op:opk,maq:id,own:!!own,dur:Math.max(id?4:1,l.ha/vel),t:0});
- if(own){S.frota[own]=Math.max(0,S.frota[own]-Math.min(12,1+l.ha/15))}
+ if(own){S.frota[own]=Math.max(0,S.frota[own]-Math.min(12,1+l.ha/15)*(s.miudas?2:1))}
  if((opk==='herb'||opk==='inset'||opk==='fung')&&!S.epi){const m=1500;S.din-=m;s.custo+=m;aviso('Aplicação sem EPI: multa de '+R(m)+'. Compre o kit em Máquinas e equipe.')}
  salvar();ver(lid)}
 function concluir(j){const l=lote(j.l),s=S.lotes[j.l],op=getOp(j);if(!s)return;
@@ -165,8 +166,8 @@ function concluir(j){const l=lote(j.l),s=S.lotes[j.l],op=getOp(j);if(!s)return;
 function fatores(s,c){const media=s.dias?s.soma/s.dias:1;return{
  'Acidez do solo':lim(1-Math.abs(c.ph-s.ph)*.22,.45,1),'Nutrientes (NPK)':lim(.45+(Math.min(s.N,70)+Math.min(s.P,60)+Math.min(s.K,60))/350,0,1),
  'Água':media,'Mato':1-s.mato/220,'Saúde da planta':s.saude/100,
- 'Rotação de culturas':s.ant?(s.ant===s.cult?.9:1.03):1,
- 'Preparo do solo':(s.compact?.88:1)*(s.rolado?1.03:1)*(s.direto?1.04:1)*(s.gesso?1.04:1)*(1+(s.mo-2)*.03)}}
+ 'Aração periódica':s.semArar?.85:1,'Palha triturada':s.coberto?1.025:1,'Rotação de culturas':s.ant?(s.ant===s.cult?.9:1.03):1,
+ 'Preparo do solo':(s.compact?.88:1)*(s.rolado?1.03:1)*(s.gesso?1.04:1)*(1+(s.mo-2)*.03)}}
 function colher(l,s,k){const c=CULT[k],f=fatores(s,c);let q=c.t*l.ha;for(const v of Object.values(f))q*=v;
  if(s.maduro>25)q*=Math.max(.4,1-(s.maduro-25)/90);q=+q.toFixed(1);
  let receita=0,txt;
@@ -177,11 +178,11 @@ function colher(l,s,k){const c=CULT[k],f=fatores(s,c);let q=c.t*l.ha;for(const v
  else{const frete=S.frota.caminhao!==undefined?1:.9;receita=q*S.precos[k]*frete;S.din+=receita;txt=`vendido por ${R(receita)}`}
  const sem=Object.values(f).reduce((a,b)=>a*b,1);
  if(S.seguro&&sem<.6){const v=Math.round((.7-sem)*c.t*l.ha*S.precos[k]);S.din+=v;aviso(`Seguro da safra pagou ${R(v)} por perda em ${l.n}.`)}
- s.ant=k;s.rolado=false;s.triturado=false;
+ s.ant=k;s.rolado=false;s.triturado=false;s.coberto=false;s.adubos=0;s.semArar=false;
  S.hist.unshift({lote:l.n,c:c.n,q,custo:Math.round(s.custo),f,quando:`${MESES[data().m]}/${data().a}`});S.hist.length=Math.min(S.hist.length,20);
  aviso(`${l.n}: colheita de ${q} t de ${c.n}, ${txt}.`);
  s.N=lim(s.N-28);s.P=lim(s.P-20);s.K=lim(s.K-24);s.ph=+Math.max(4.3,s.ph-.15).toFixed(1);s.gesso=false;s.custo=0;s.soma=0;s.dias=0;s.maduro=0;s.praga=null;
- if(c.perene){s.prog=Math.max(0,1-360/c.dias)}else if(c.soca&&(s.cortes=(s.cortes||0)+1)<4){s.prog=0}else{s.cult=null;s.cortes=0;s.solo='palhada';s.mato=20}
+ if(c.perene){s.prog=Math.max(0,1-360/c.dias)}else if(c.soca&&(s.cortes=(s.cortes||0)+1)<4){s.prog=0}else{s.cult=null;s.cortes=0;s.solo='palhada';s.mato=20;if(['milho','mandioca','cana'].includes(k)){s.precisaArar=true;aviso(`${l.n}: depois de ${c.n}, o lote precisa ser arado (ou subsolado) antes do próximo plantio.`)}}
  relatorio(S.hist[0])}
 
 /* ---------- contratos com os vizinhos ---------- */
@@ -395,7 +396,7 @@ function desenhar(){const W=cv.width=cv.clientWidth*devicePixelRatio,H=cv.height
 
 const med=(n,v,max=100,txt)=>`<div class="fmed"><span>${n}</span><i><u style="width:${lim(v/max*100)}%"></u></i><span>${txt??Math.round(v)}</span></div>`;
 function proximo(l,s){if(!s.analise)return'Faça a análise de solo.';if(s.cult){if(s.praga)return`Combata: ${s.praga}.`;if(s.prog>=1)return'Colha agora.';if(s.mato>40)return'Controle o mato.';if(s.um<CULT[s.cult].agua-20)return l.agua==='só chuva'?'Falta água; aguarde chuva.':'Irrigue.';if(s.N<35)return'Faça adubação de cobertura.';return'Acompanhe o crescimento.'}
- if(s.pedra)return'Cate as pedras.';if(s.ph<5.5)return'Corrija a acidez com calagem.';if(s.compact)return'Subsole para descompactar.';if(s.solo==='bruto')return s.mato>30?'Roce ou are o terreno.':'Are ou gradeie.';if(s.solo==='arado')return'Passe a grade.';return'Escolha a cultura e plante.'}
+ if(s.pedra)return'Cate as pedras.';if(s.precisaArar)return'Are (ou subsole) antes de plantar de novo.';if(s.ph<5.5)return'Corrija a acidez com calagem.';if(s.compact)return'Subsole para descompactar.';if(s.solo==='bruto')return s.mato>30?'Roce ou are o terreno.':'Are ou gradeie.';if(s.solo==='arado')return'Passe a grade.';return'Escolha a cultura e plante.'}
 let tocando=false;pan.addEventListener('pointerdown',()=>tocando=true);addEventListener('pointerup',()=>setTimeout(()=>tocando=false,50));
 function painelAereo(){const d=D.find(d=>d.id===dist),meus=LOTES.filter(l=>l.d===dist&&S.lotes[l.id]).length;
  return`<b>Fazenda de ${d.nome}</b><small>Vista aérea · ${meus} lote(s) seu(s). Toque em um talhão para entrar.</small><div class="ops">${D.map(x=>`<button data-a="aerea:${x.id}" class="${x.id===dist?'on':''}">${x.nome}</button>`).join('')}</div><div class="ops"><button data-a="demo:arar">🎬 Campo 3D: treinar na máquina</button></div>`}
@@ -437,9 +438,9 @@ const telas={
    return`<button data-a="ver:${l.id}" style="background:${cor(l)[0]};flex:${Math.sqrt(l.ha)}" title="${l.n} · ${cor(l)[1]}">${l.ha} ha${j?' 🚜':''}${s?.cult&&s.prog>=1?' ✅':''}</button>`}).join('')+'</div></div>').join('')+
    '<div class="fleg">'+[['#39435f','à venda'],['#8a5a34','sua, livre'],...Object.entries(CULT).map(([k,c])=>[CORES[k],c.n])].map(([c,n])=>`<span><i style="background:${c}"></i>${n}</span>`).join('')+'</div><small>🚜 serviço em andamento · ✅ pronto para colher</small>')},
  silo(){const serr=S.sitio?.inst.serraria,pt=S.patio||0,frete=S.frota.toreiro!==undefined?1:.9;
-  abrirMod(`<h3>Silo e mercado</h3><small>Capacidade: ${Object.values(S.silo).reduce((a,b)=>a+b,0).toFixed(0)} de ${S.capSilo} t. Os preços mudam todo mês.</small><p><button data-a="silomais">Ampliar 300 t por R$ 60.000</button></p>`+
+  abrirMod(`<h3>Silo e mercado</h3><small>Capacidade: ${Object.values(S.silo).reduce((a,b)=>a+b,0).toFixed(0)} de ${S.capSilo} t. Os preços mudam todo mês. Para receber o preço cheio, leve a carga: 🛣️ Estrada → 📍 Destinos → Vender a safra.</small><p><button data-a="silomais">Ampliar 300 t por R$ 60.000</button></p>`+
   lin('p-toras','Madeira no pátio',`${pt.toFixed(0)} t de toras · ${R(S.precos.eucalipto*frete)}/t na indústria`+(serr?' · na serraria cada tonelada rende 0,5 m³ de tábua':' · construa a serraria no Sítio para serrar'),pt>=.5?`<button data-a="toras">Vender toras</button>${serr?' <button data-a="serrar">Serrar</button>':''}`:'')+
-  Object.entries(CULT).filter(([,c])=>!c.toras).map(([k,c])=>lin(c.img[1],c.n,`${R(S.precos[k])}/t (média ${R(c.preco)}) · no silo: ${(S.silo[k]||0).toFixed(1)} t${S.hprec[k]?.length>1?' · últimos meses: '+S.hprec[k].map(R).join(' → '):''}`,S.silo[k]?`<button data-a="venderg:${k}">Vender tudo</button>`:'')).join(''))},
+  Object.entries(CULT).filter(([,c])=>!c.toras).map(([k,c])=>lin(c.img[1],c.n,`${R(S.precos[k])}/t (média ${R(c.preco)}) · no silo: ${(S.silo[k]||0).toFixed(1)} t${S.hprec[k]?.length>1?' · últimos meses: '+S.hprec[k].map(R).join(' → '):''}`,S.silo[k]?`<button data-a="venderg:${k}">Transportadora (−10%)</button>`:'')).join(''))},
  banco(){abrirMod(`<h3>Banco</h3><p>Seguro da safra: <b>${S.seguro?'contratado':'sem seguro'}</b> · R$ 40 por hectare plantado ao mês; paga parte da perda quando a safra sai abaixo de 60%.</p><p><button data-a="seguro">${S.seguro?'Cancelar seguro':'Contratar seguro'}</button></p><p>Dívida: <b>${R(S.divida)}</b> · juros de 1,2% ao mês.</p><button data-a="emp:100000">Pegar ${R(100000)}</button> <button data-a="pagar">Pagar até ${R(100000)}</button><p><button data-a="zerar">Recomeçar o jogo</button></p>`)},
  contratos(){abrirMod('<h3>Contratos com os vizinhos</h3><small>Faça o serviço no campo 3D com a sua mão ou com o ajudante e receba o pagamento. O combustível sai na hora de aceitar. Novas ofertas todo mês.</small>'+(ofertas().length?ofertas().map(c=>lin(null,`<b>${nomeServico(c)}</b> · ${c.ha} ha`,`${c.quem}, ${c.local} · paga ${R(c.paga)} · diesel ${R(c.gasto)}`,`<button data-a="aceitar:${c.id}">Aceitar</button>`)).join(''):'<p>Sem ofertas. Volte no mês que vem.</p>'))},
  hist(){abrirMod('<h3>Relatórios de safra</h3>'+(S.hist.length?S.hist.map(htmlRel).join(''):'<p>Nenhuma colheita ainda.</p>')+'<h3>Diário</h3>'+S.msg.map(m=>`<small>${m}</small>`).join(''))},
@@ -479,7 +480,7 @@ const COLH=['colG','colM','colA'];
 function itensLoja(){const l=Object.entries(CARROS).map(([k,c])=>({id:'c:'+k,aba:'carros',tipo:k,nome:c.n,preco:c.p,ficha:c.f,meu:!!(S.carros||{})[k]}));
  for(const[p,t]of Object.entries(TRATORES))l.push({id:'t:'+p,aba:'tratores',tipo:'trator'+p,nome:t.n,preco:t.preco,ficha:[['Classe',p],['Puxa implementos','até classe '+p]],meu:S.trat[p]!==undefined});
  for(const k of[...COLH,'roca']){const m=MAQ[k];if(m)l.push({id:'m:'+k,aba:'colheita',tipo:tipoRua(k),nome:m.n,preco:m.preco,ficha:[['Trabalho',m.vel?m.vel+' ha/dia':'leva a safra'],['Diesel',m.L+' L/ha']],meu:S.frota[k]!==undefined})}
- const c=MAQ.caminhao;l.push({id:'m:caminhao',aba:'carros',tipo:'caminhao',nome:c.n,preco:c.preco,ficha:[['Na fazenda','vende a safra sem 8% de frete']],meu:S.frota.caminhao!==undefined});
+ const c=MAQ.caminhao;l.push({id:'m:caminhao',aba:'carros',tipo:'caminhao',nome:c.n,preco:c.preco,ficha:[['Carga por viagem','40 t até o ponto de venda']],meu:S.frota.caminhao!==undefined});
  for(const i of l){const[t,k]=i.id.split(':');if(COLH.includes(k)){const p=k==='colA'?['arroz']:['graos','milho'];i.ficha.push(['Plataforma de corte',p.some(x=>S.plat[x])?'✔ tem':'comprar à parte, senão aluga'])}
   if(!i.meu)continue;
   if(t==='t')i.venda=TRATORES[k].preco*.6;
@@ -502,13 +503,21 @@ function concessionaria(daEstrada){const veio=()=>daEstrada&&Estrada.ativa();
    /* se vendeu o veículo que estava dirigindo, volta para a picape da fazenda */
    if(veio()){const t=Estrada.estado().eu.tipo;if(t!=='picape'&&!meusVeiculos().includes(t))Estrada.retirar('picape')}}});
  if(!ok)toast('Este aparelho não conseguiu abrir a loja em 3D.')}
+/* entrega da safra nos pontos de venda: a carga depende do veículo que chegou */
+const PONTOS={sede:['Mercado de Beberibe',1],parajuru:['Porto de Parajuru',1.08],itapeim:['Cooperativa do Itapeim',1.04]};
+const cargaDe=t=>t==='caminhao'?40:/^trator/.test(t)?(S.frota.carreta!==undefined?20:0):/^picape/.test(t)?3:0;
+const precoNo=(p,k)=>Math.round(S.precos[k]*PONTOS[p][1]*(1+.05*Math.sin(data().m*1.7+Object.keys(PONTOS).indexOf(p)*2)));
+function venda(p,tipo){const cap=cargaDe(tipo);return{nome:PONTOS[p][0],cap,
+ motivo:cap?'':/^trator/.test(tipo)?'O trator precisa de carreta para levar carga (compre em Implementos).':'Este veículo não leva carga. Venha de picape, trator com carreta ou caminhão.',
+ itens:Object.entries(S.silo).filter(([k,t])=>t>=.05).map(([k,t])=>({k,n:CULT[k].n,tem:+t.toFixed(1),leva:+Math.min(t,cap).toFixed(1),preco:precoNo(p,k)}))}}
+function entregar(p,tipo,k){const t=Math.min(S.silo[k]||0,cargaDe(tipo));if(t<=0)return false;const v=t*precoNo(p,k);S.din+=v;S.silo[k]-=t;if(S.silo[k]<.05)delete S.silo[k];Som.toca('comprar');aviso(`${PONTOS[p][0]}: ${t.toFixed(1)} t de ${CULT[k].n} por ${R(v)}.`);salvar();hud();return true}
 const meusVeiculos=()=>[...Object.keys(S.trat).map(k=>'trator'+k),...(['colG','colM','colA'].some(k=>S.frota[k]!==undefined)?['colheitadeira']:[]),...(S.frota.roca!==undefined?['rocadeira']:[]),...(S.frota.caminhao!==undefined?['caminhao']:[]),...Object.keys(S.carros||{})];
 /* dirigir entre os distritos com o que foi comprado */
 function estrada(patio){mod.style.display='none';Campo3D.mostrar(false);el.classList.remove('fdir');Som.parar_tudo();
  const ok=typeof Estrada!=="undefined"&&Estrada.abrir({distrito:dist,patio,
   lotes:()=>LOTES.filter(l=>S.lotes[l.id]).map(l=>({id:l.id,n:l.n,ha:l.ha,d:l.d})),
   veiculos:meusVeiculos,
-  chove:()=>S.chove||0,loja:()=>concessionaria(true),
+  chove:()=>S.chove||0,loja:()=>concessionaria(true),venda,entregar,
   aoSair:(id,tipo)=>{antes=performance.now();if(/^trator\d/.test(tipo||''))tratorSel=tipo.slice(6);if(id&&S.lotes[id])ver(id);else{painel();hud();sujo=true}}});
  if(!ok)toast('Este aparelho não conseguiu abrir o modo estrada em 3D.')}
 function ver(id){cena='lote';atualL=id;dist=lote(id).d;mod.style.display='none';painel();hud();sujo=true}
@@ -563,7 +572,7 @@ el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  else if(a==='func'){S.func=Math.max(0,Math.min(8,S.func+ +p));telas.frota()}
  else if(a==='epi'){if(gasta(900)){S.epi=true;telas.frota()}}
  else if(a==='silomais'){if(gasta(60000)){S.capSilo+=300;telas.silo()}}
- else if(a==='venderg'){const v=S.silo[p]*S.precos[p]*(S.frota.caminhao!==undefined?1:.92);S.din+=v;aviso(`Venda de ${CULT[p].n}: ${R(v)}`);delete S.silo[p];telas.silo()}
+ else if(a==='venderg'){const v=S.silo[p]*S.precos[p]*.9;S.din+=v;aviso(`Venda de ${CULT[p].n}: ${R(v)}`);delete S.silo[p];telas.silo()}
  else if(a==='toras'){const v=(S.patio||0)*S.precos.eucalipto*(S.frota.toreiro!==undefined?1:.9);S.din+=v;S.patio=0;aviso(`Venda de toras: ${R(v)}`);telas.silo()}
  else if(a==='serrar'){Sitio.serrar(S.patio||0);aviso(`${(S.patio||0).toFixed(0)} t de toras foram para a serraria.`);S.patio=0;telas.silo()}
  else if(a==='emp'){if(S.divida<500000){S.din+=+p;S.divida+=+p}else toast('Limite de crédito atingido.');telas.banco()}

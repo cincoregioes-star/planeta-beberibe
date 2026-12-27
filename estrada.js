@@ -45,7 +45,8 @@ const estacaoS=(()=>{const alvo=M(...DP.itapeim);let melhor=1e9,res=trilhoL/2;fo
   if(cruzamentos.some(c=>Math.abs(c.s-s)<55))continue;const d=dist2([v.x,v.z],alvo);if(d<melhor){melhor=d;res=s}}return res})();
 
 /* ---------- destinos ---------- */
-const fazendas={},pontos=[];let patio=null;
+const fazendas={},pontos=[],vendas=[];let patio=null;
+const VENDAS={sede:'Mercado de Beberibe',parajuru:'Porto de Parajuru',itapeim:'Cooperativa do Itapeim'};
 for(const d of DISTRITOS){const c=M(...d.mapa);
  const redor=[];for(const r of ruas)for(let i=1;i<r.length-1;i++){const dd=dist2(r[i],c);if(dd<190)redor.push({p:r[i],a:r[i-1],b:r[i+1],d:dd})}
  redor.sort((a,b)=>a.d-b.d);
@@ -56,6 +57,7 @@ for(const d of DISTRITOS){const c=M(...d.mapa);
  const f=vaga(26,30);if(f)fazendas[d.id]={...f,d};
  if(d.id==='sede')patio=vaga(30,44)||f;
  for(const l of d.lugares){const v=vaga(15,34);if(v)pontos.push({...v,d,id:d.id+'-'+l[0],nome:l[1],texto:l[4]})}
+ if(VENDAS[d.id]){const v=vaga(24,38)||vaga(30,60)||fazendas[d.id];vendas.push({q:v.q,rumo:v.rumo,no:v.no,d,pv:d.id,nome:VENDAS[d.id]})}
  fazendas[d.id].casas=[];for(let i=0;i<13;i++){const v=i<5?vaga(21+(i%2)*6,25):vaga(19+(i%3)*9,15);if(v)fazendas[d.id].casas.push({...v,i})}}
 
 /* ---------- cena ---------- */
@@ -93,6 +95,10 @@ function fachada(x,z,h){const L=38,A=L*600/1341,g=new T.Group();g.position.set(x
  const tx=new T.TextureLoader().load('faz/loja-fachada.webp');tx.encoding=T.sRGBEncoding;
  const f=new T.Mesh(new T.PlaneGeometry(L,A),new T.MeshBasicMaterial({map:tx,transparent:true,alphaTest:.4}));f.position.set(0,A/2,0);g.add(f);
  solidoDe(paredes,x,z,h);cena.add(g)}
+function montarVendas(){for(const v of vendas){const[x,z]=v.q,h=v.rumo;
+ const chao=new T.Mesh(new T.CircleGeometry(12,24),new T.MeshLambertMaterial({color:0x6d6a63}));chao.rotation.x=-PI/2;chao.position.set(x,.07,z);cena.add(chao);
+ E('mercado').then(m=>{if(!m)return;const c=m.clone(true),b=new T.Box3().setFromObject(c),t=b.getSize(new T.Vector3());c.scale.multiplyScalar(11/Math.max(t.x,t.z));const bx=x-Math.sin(h)*12,bz=z-Math.cos(h)*12;solidoDe(c,bx,bz,h);c.position.set(bx,0,bz);c.rotation.y=h;cena.add(c)});
+ rotulo('Venda da safra · '+v.nome,x-Math.sin(h)*12,9.5,z-Math.cos(h)*12,13,'#2f6b2f')}}
 function montarPatio(){const[x,z]=patio.q,h=patio.rumo,em=(lado,frente)=>[x+Math.cos(h)*lado+Math.sin(h)*frente,z-Math.sin(h)*lado+Math.cos(h)*frente];
  const chao=new T.Mesh(new T.PlaneGeometry(36,30),new T.MeshLambertMaterial({color:0x34363a}));chao.rotation.set(-PI/2,0,h);chao.position.set(x,.06,z);cena.add(chao);
  const[lx,lz]=em(0,-24);fachada(lx,lz,h);
@@ -127,7 +133,7 @@ function montar(){
   rotulo('Fazenda de '+d.nome,f.q[0],15,f.q[1],24,d.cor);
   const grandes=[['igreja',.42],['sobrado',.85],['casario',.75],['mercearia',.7],['posto',.9]];
   f.casas.forEach(v=>{if(v.i<5){const[n,e]=grandes[v.i];fixar(n,v.q[0],v.q[1],v.rumo,e)}else{const n=casas[v.i%casas.length];fixar(n,v.q[0],v.q[1],v.rumo,v.i%casas.length>3?6:9)}})}
- montarPatio();
+ montarPatio();montarVendas();
  /* cabanas na praia e cata-ventos no litoral */
  costaP.forEach(([x,z],i)=>{const livre=longeDe([x,z+30],ruas,14)&&longeDe([x,z+30],[trilhoP],14)&&longeDe([x,z+30],[pontos.map(p=>p.q)],14);
   if(livre&&i%5===2)fixar('praia',x,z+22,PI,1.3);
@@ -232,6 +238,13 @@ function irPara(d){destino=d;const c=caminho(perto(pos),d.no);rota=faixa(c);iRot
 function chegar(){const d=destino;rota=null;destino=null;farol.visible=false;vel=0;
  if(d.lote){mostrarCartao(`<b>Você chegou: ${d.lote.n}</b><p>${d.lote.ha} ha em ${d.d.nome}.</p><button data-e="trabalhar:${d.lote.id}">🌾 Trabalhar neste talhão</button>`,true)}
  else dizer('Você chegou: '+d.nome)}
+/* ponto de venda: mostra o que dá para descarregar */
+let naVenda=null,vendaDispensada=null;
+function cartaoVenda(p){const v=op.venda(p.pv,eu.tipo),R=x=>'R$ '+Math.round(x).toLocaleString('pt-BR');
+ mostrarCartao(`<b>🌽 ${v.nome}</b>`+(v.motivo?`<p>${v.motivo}</p>`:v.itens.length?`<p>Seu veículo leva ${v.cap} t por viagem.</p>`+v.itens.map(i=>`<button data-e="vender:${p.pv}:${i.k}">Vender ${i.leva} t de ${i.n} · ${R(i.leva*i.preco)}</button> `).join(''):'<p>O silo está vazio. Colha e volte para vender.</p>'),true)}
+function nosPontos(){const p=vendas.find(v=>Math.hypot(pos[0]-v.q[0],pos[1]-v.q[1])<22)||null;
+ if(!p){if(naVenda){naVenda=null;cartao.style.display='none';cartaoPreso=false}vendaDispensada=null;return}
+ if(!naVenda&&p!==vendaDispensada&&Math.abs(vel)<4){naVenda=p;cartaoVenda(p)}}
 /* perto da loja aparece o convite para entrar */
 function naLoja(){const perto=Math.hypot(pos[0]-patio.q[0],pos[1]-patio.q[1])<26&&Math.abs(vel)<4;
  if(perto&&!convite&&!cartaoPreso){convite=true;mostrarCartao('<b>🏬 Concessionária Beberibe</b><p>Tratores, colheitadeiras e caminhonetes.</p><button data-e="loja">🛒 Entrar na loja</button>',true)}
@@ -326,9 +339,11 @@ const painelFechar=()=>{painel.style.display='none'};
 /* o painel começa abaixo dos botões de cima, mesmo quando eles ocupam duas linhas */
 function abaixo(){const b=el.querySelector('[data-e="sair"]').parentElement,y=b.offsetTop+b.offsetHeight+6;painel.style.top=y+'px';painel.style.maxHeight=`calc(100% - ${y+86}px)`}
 function mostrarCartao(h,preso){cartao.innerHTML=h+(preso?' <button data-e="fechar">Fechar</button>':'');cartao.style.display='block';cartaoPreso=preso}
-const todos=()=>[{id:'c:patio',nome:'Concessionária Beberibe',...patio},...op.lotes().map(l=>({id:'l:'+l.id,nome:l.n,lote:l,...fazendas[l.d]})),...DISTRITOS.map(d=>({id:'f:'+d.id,nome:'Fazenda de '+d.nome,...fazendas[d.id]})),...pontos.map(p=>({...p,id:'p:'+p.id}))];
+const todos=()=>[...vendas.map(v=>({...v,id:'v:'+v.pv})),{id:'c:patio',nome:'Concessionária Beberibe',...patio},...op.lotes().map(l=>({id:'l:'+l.id,nome:l.n,lote:l,...fazendas[l.d]})),...DISTRITOS.map(d=>({id:'f:'+d.id,nome:'Fazenda de '+d.nome,...fazendas[d.id]})),...pontos.map(p=>({...p,id:'p:'+p.id}))];
 function acao(c,p){
  if(c==='sair')return fechar();
+ if(c==='vender'){const[pv,k]=p.split(':');op.entregar(pv,eu.tipo,k);return cartaoVenda(vendas.find(v=>v.pv===pv))}
+ if(c==='fechar'&&naVenda){vendaDispensada=naVenda;naVenda=null}
  if(c==='loja'){painelFechar();for(const k in tecla)tecla[k]=0;vel=0;auto=false;rota=null;destino=null;farol.visible=false;Som.parar_tudo();return op.loja()}
  if(c==='buzina')return Som.toca(/^(trator|colhe|roca|caminhao|van)/.test(eu.tipo)?'buzina-grave':'buzina');
  if(c==='cam'){camera=1-camera;try{localStorage.setItem('safra-cam',camera)}catch(e){}olhar=null}
@@ -337,6 +352,7 @@ function acao(c,p){
  else if(c==='trabalhar'){fechar(p)}
  else if(c==='destinos'){if(painel.style.display==='block')return painelFechar();const l=op.lotes();
   painel.innerHTML=`<b>Para onde?</b><div class="op" style="margin-top:8px"><button data-e="modo:eu" class="${modoEu?'on':''}">🕹️ Eu dirijo</button><button data-e="modo:auto" class="${modoEu?'':'on'}">🤖 Piloto leva</button></div><h4>Minhas terras</h4><div class="op">${l.length?l.map(x=>`<button data-e="ir:l:${x.id}">${x.n} · ${x.ha} ha</button>`).join(''):'<span>Você ainda não comprou terra. Compre na vista aérea.</span>'}</div>`+
+   '<h4>Vender a safra</h4><div class="op">'+vendas.map(v=>`<button data-e="ir:v:${v.pv}">🌽 ${v.nome}</button>`).join('')+'</div>'+
    '<h4>Concessionária</h4><div class="op"><button data-e="loja">🛒 Abrir a loja</button><button data-e="ir:c:patio">🚗 Ir até a loja</button></div>'+
    DISTRITOS.map(d=>`<h4>${d.nome}</h4><div class="op"><button data-e="ir:f:${d.id}">🏡 Fazenda</button>${pontos.filter(x=>x.d===d).map(x=>`<button data-e="ir:p:${x.id}">${x.nome}</button>`).join('')}</div>`).join('');painel.style.display='block';painel.scrollTop=0;abaixo()}
  else if(c==='veiculos'){if(painel.style.display==='block')return painelFechar();
@@ -383,7 +399,7 @@ let nq=0;
 function quadro(agora){if(!aberta)return;requestAnimationFrame(quadro);const dt=Math.min(.1,(agora-antes)/1000||0);antes=agora;
  const W=el.clientWidth,H=el.clientHeight;if(cv._w!==W||cv._h!==H){ren.setSize(W,H,false);cv._w=W;cv._h=H;cam.aspect=W/H;cam.updateProjectionMatrix()}
  if(typeof Loja!=='undefined'&&Loja.ativa())return; /* dentro da loja a estrada espera */
- andar(dt);outros(dt);naLoja();
+ andar(dt);outros(dt);naLoja();nosPontos();
  const t=eu.t,[x,z]=pos,fx=Math.sin(rumo),fz=Math.cos(rumo);
  if(camera===1){const[h,f]=t.olho;if(eu.vidro)eu.vidro.visible=false;cam.position.set(x+fx*f,h,z+fz*f);cam.lookAt(x+fx*(f+20),h-1.6,z+fz*(f+20))}
  else{if(eu.vidro)eu.vidro.visible=true;olhar=olhar===null?rumo:olhar+dif(rumo,olhar)*Math.min(1,dt*3.5);let d=t.cam,alt=d*.42;for(let k=0;k<8&&solidos.some(c=>entrou(caixa(x-Math.sin(olhar)*d,z-Math.cos(olhar)*d,0,1.5,1.5),c)>0);k++){d*=.82;alt+=1.6} /* não deixa a câmera entrar numa casa */
