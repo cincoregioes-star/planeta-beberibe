@@ -6,12 +6,12 @@ function ligar(sim){if(sim===ligado)return;ligado=sim;dx=dy=0;z=1;pula=sim;
  try{if(sim){const p=document.documentElement.requestPointerLock?.();p?.catch?.(()=>{})}else if(document.pointerLockElement)document.exitPointerLock()}catch(e){}avisa()}
 document.addEventListener('pointerlockchange',()=>{if(document.pointerLockElement)preso=true;else if(preso){preso=false;ligar(false)}});
 addEventListener('mousemove',e=>{if(pula){pula=false;return}if(ligado){dx+=e.movementX||0;dy+=e.movementY||0}});
-const naEstrada=e=>e.target.matches&&e.target.matches('#est canvas.g');
+const naEstrada=e=>e.target.matches&&e.target.matches('#est canvas.g,#pas canvas.g');
 addEventListener('pointerdown',e=>{if(!ligado&&naEstrada(e))arr=[e.pointerId,e.clientX,e.clientY]},true);
 addEventListener('pointermove',e=>{if(arr&&e.pointerId===arr[0]){dx+=e.clientX-arr[1];dy+=e.clientY-arr[2];arr[1]=e.clientX;arr[2]=e.clientY}},true);
 for(const n of['pointerup','pointercancel'])addEventListener(n,e=>{if(arr&&e.pointerId===arr[0])arr=null},true);
 addEventListener('wheel',e=>{if(document.pointerLockElement||naEstrada(e))z=Math.max(.3,Math.min(3,z*Math.exp(-e.deltaY*.0012)))},{passive:true});
 addEventListener('keydown',e=>{if(e.repeat||/INPUT|TEXTAREA/.test(e.target.tagName))return;
- if(e.code==='KeyM'){const tela=document.querySelector('#faz,#est');if(tela&&[...document.querySelectorAll('#faz,#est')].some(t=>t.getClientRects().length))ligar(!ligado)}else if(e.code==='Escape'&&ligado)ligar(false)},true);
+ if(e.code==='KeyM'){if([...document.querySelectorAll('#faz,#est,#pas')].some(t=>t.getClientRects().length))ligar(!ligado)}else if(e.code==='Escape'&&ligado)ligar(false)},true);
 return{ligar,alternar:()=>ligar(!ligado),get ligado(){return ligado},ler(){const r={dx,dy,z};dx=dy=0;z=1;return r}};
 })();

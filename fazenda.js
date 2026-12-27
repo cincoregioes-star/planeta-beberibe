@@ -307,7 +307,7 @@ el.innerHTML=`<canvas></canvas><div class="fbar"><button data-a="sair">← Plane
 document.body.append(el);
 const cv=el.querySelector('canvas'),g=cv.getContext('2d'),pan=el.querySelector('.fpan'),mod=el.querySelector('.fmod'),cx=el.querySelector('.fcx');
 let camera=true,foco=null,cena='lote',atualL=null,dist='sede',vel=1,acum=0,antes=0,aberto=false,sujo=true,zoom=1,pan2={x:0,y:0};
-let tt;function toast(t){const e=el.querySelector('#ftoast');e.textContent=t;e.style.display='block';clearTimeout(tt);tt=setTimeout(()=>e.style.display='none',4200)}
+let tt;function toast(t){if(Pasto.ativa())Pasto.avisar(t);const e=el.querySelector('#ftoast');e.textContent=t;e.style.display='block';clearTimeout(tt);tt=setTimeout(()=>e.style.display='none',4200)}
 /* duas músicas: a do campo toca nas terras e ao volante; a de passeio, na loja, no sítio e fora da Safra */
 const MUS={campo:new Audio('audio/campo.mp3'),passeio:new Audio('audio/passeio.mp3')};for(const k in MUS)MUS[k].loop=true;
 let musica=MUS.campo,querSom=true;
@@ -371,6 +371,7 @@ function andou(h,p){
  else if(h.contrato){if(h!==demo)return;h.prog=Math.min(p,.999);if(p>=1)pagarContrato(h)}
  else{h.prog=Math.min(p,.999);if(p>=1){toast('Muito bem! Serviço completo.');novaDemo(h.tipo)}}}
 function desenhar(){const W=cv.width=cv.clientWidth*devicePixelRatio,H=cv.height=cv.clientHeight*devicePixelRatio;g.clearRect(0,0,W,H);
+ if(Pasto.ativa())return;
  if(cena==='aerea')return aerea(W,H);
  if(colh3d())return;
  if(cena==='sitio'){const k=devicePixelRatio,cel=cv.clientWidth<=700,topo=el.querySelector('.fbar').offsetHeight*k;
@@ -416,7 +417,7 @@ function proximo(l,s){if(!s.analise)return'Faça a análise de solo.';if(s.cult)
  if(s.pedra)return'Cate as pedras.';if(s.precisaArar)return'Are (ou subsole) antes de plantar de novo.';if(s.ph<5.5)return'Corrija a acidez com calagem.';if((s.semCalc||0)>=3)return'Hora da calagem: 3 colheitas sem calcário.';if(s.cult&&faseMato(s.mato)>1)return`Tem ${MATOS[faseMato(s.mato)]}: ${faseMato(s.mato)<3?'passe a capinadeira ou o herbicida':'aplique herbicida ou capine à mão'}.`;if(s.compact)return'Subsole para descompactar.';if(s.solo==='bruto')return s.mato>30?'Roce ou are o terreno.':'Are ou gradeie.';if(s.solo==='arado')return'Passe a grade.';return'Escolha a cultura e plante.'}
 let tocando=false;pan.addEventListener('pointerdown',()=>tocando=true);addEventListener('pointerup',()=>setTimeout(()=>tocando=false,50));
 function painelAereo(){const d=D.find(d=>d.id===dist),meus=LOTES.filter(l=>l.d===dist&&S.lotes[l.id]).length;
- return`<b>Fazenda de ${d.nome}</b><small>Vista aérea · ${meus} lote(s) seu(s). Toque em um talhão para entrar.</small><div class="ops">${D.map(x=>`<button data-a="aerea:${x.id}" class="${x.id===dist?'on':''}">${x.nome}</button>`).join('')}</div><div class="ops"><button data-a="demo:arar">🎬 Campo 3D: treinar na máquina</button></div>`}
+ return`<b>Fazenda de ${d.nome}</b><small>Vista aérea · ${meus} lote(s) seu(s). Toque em um talhão para entrar.</small><div class="ops">${D.map(x=>`<button data-a="aerea:${x.id}" class="${x.id===dist?'on':''}">${x.nome}</button>`).join('')}</div><div class="ops"><button data-a="sitio">🐄 Criação de animais</button><button data-a="demo:arar">🎬 Campo 3D: treinar na máquina</button></div>`}
 const DEMOS={
  grade:{op:'img',maq:'grade',n:'⚙️ Gradear'},calc:{op:'img',maq:'calc',n:'⚪ Calcário'},adub:{op:'img',maq:'adub',n:'🟤 Adubar'},pulv:{op:'img',maq:'pulv',n:'💦 Pulverizar'},
  colC:{op:'img',maq:'colC',cultura:'cana',n:'🎋 Colher cana'},colMd:{op:'img',maq:'colMd',cultura:'mandioca',n:'🍠 Colher mandioca'},
@@ -638,6 +639,7 @@ function quadro(t){if(!aberto)return;requestAnimationFrame(quadro);const dt=Math
 function abrir(id){dist=id||dist;aberto=true;el.style.display='block';window.pausarPlaneta?.();tocarSom();
  const meu=Object.keys(S.lotes).find(k=>lote(k).d===dist);atualL=meu||LOTES.find(l=>l.d===dist).id;pan2={x:0,y:0};zoom=1;cena='aerea';mod.style.display='none';painel();hud();antes=performance.now();requestAnimationFrame(quadro);}
 function fechar(){aberto=false;MouseCam.ligar(false);Campo3D.mostrar(false);el.classList.remove('fdir');Som.parar_tudo();el.style.display='none';musica.pause();salvar();window.voltarPlaneta?.(querSom)}
-Sitio.ligar({S:()=>S,data,aviso,toast,R,lim,med,lin,pronta,abrirMod,painel});
+Sitio.ligar({S:()=>S,data,aviso,toast,R,lim,med,lin,pronta,abrirMod,painel,dist:()=>dist,fazendas:()=>D,nomeFaz:id=>D.find(d=>d.id===id).nome,irFaz:id=>{dist=id},pasto:abrirPasto});
+function abrirPasto(){mod.style.display='none';Pasto.abrir({dist:()=>dist,R,aviso,din:()=>S.din,acao:a=>{Sitio.acao(a);salvar();painel();hud();sujo=true},voltar:()=>{painel();hud();sujo=true}})}
 window.Fazenda={abrir,estado:()=>S,naTela:()=>cena==='lote'?atualL:null,nome:id=>lote(id).n,dia:passarDia,ver,iniciar,jobs:()=>S.jobs};
 })();
