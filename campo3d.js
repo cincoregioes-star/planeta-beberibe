@@ -197,7 +197,7 @@ function comando(c){if(!S||!cv||cv.style.display==='none')return;
 const TECLA_BT=/^(imp|ligar|cam|cam2|p1|p3|dirigir|ajud|gps|abast|desc|menos1|mais1|cruz|ajuda|pular)$/;
 const BT='font:inherit;color:#fff;background:#0d1630d9;border:1px solid #6b7fc0;border-radius:14px;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;pointer-events:auto;';
 function montarPainel(antes){
- lv=document.createElement('div');lv.style.cssText='position:absolute;inset:0;z-index:2;pointer-events:none;display:none';antes.parentNode.append(lv);
+ lv=document.createElement('div');lv.style.cssText='position:absolute;inset:0;z-index:2;pointer-events:none;display:none';lv.className='flv';antes.parentNode.append(lv);
  hud=document.createElement('div');hud.style.cssText='position:absolute;left:8px;background:#0d1630e6;border-radius:8px;padding:6px 10px;font-size:13px;color:#fff;max-width:calc(100% - 140px)';
  velo=document.createElement('div');velo.style.cssText='position:absolute;right:8px;background:#0d1630e6;border-radius:12px;padding:6px 12px;text-align:center;color:#fff;font-size:11px';
  pad=document.createElement('div');pad.style.cssText='position:absolute;left:0;right:0;bottom:0;top:0';

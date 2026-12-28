@@ -305,6 +305,13 @@ el.innerHTML=`<canvas></canvas><div class="fbar"><button data-a="sair">← Plane
 <button data-a="estrada" title="Dirigir pela estrada">🛣️<span> Estrada</span></button><button data-a="aerea" title="Vista aérea">🛩️<span> Aérea</span></button><button data-a="sitio" title="Sítio">🏡<span> Sítio</span></button><button data-a="estoque" title="Estoque e feira">🧺<span> Estoque</span></button><button data-a="contratos" title="Prestar serviços aos vizinhos">🤝<span> Serviços</span></button><button data-a="missoes" title="Missões">🏅<span> Missões</span></button><button data-a="mapa" title="Mapa das terras">📍<span> Mapa</span></button><button data-a="calendario" title="Calendário e previsão">📅<span> Calendário</span></button><button data-a="terras" title="Terras">🗺️<span> Terras</span></button><button data-a="frota" title="Máquinas e equipe">🚜<span> Máquinas e equipe</span></button><button data-a="silo" title="Silo e mercado">🌽<span> Silo e mercado</span></button><button data-a="banco" title="Banco">🏦<span> Banco</span></button><button data-a="hist" title="Relatórios">📋<span> Relatórios</span></button><button data-a="ajuda">❓</button></div>
 <div id="ftoast"></div><div class="fpan"></div><div class="fmod"><div class="fcx"></div></div>`;
 document.body.append(el);
+/* os atalhos saem da barra do topo para um menu embaixo, com ícone e nome */
+{const menu=document.createElement('nav');menu.id='fmenu';
+ for(const b of [...el.querySelectorAll('.fbar button[data-a]')]){
+  if(/^(sair|vel\d|esconder|mouse|som|cam)$/.test(b.dataset.a))continue;
+  const icone=b.firstChild.textContent.trim(),nome=b.dataset.a==='frota'?'Máquinas':b.querySelector('span')?.textContent.trim()||'Ajuda';
+  b.innerHTML=`<i>${icone}</i>${nome}`;menu.append(b)}
+ el.append(menu)}
 const cv=el.querySelector('canvas'),g=cv.getContext('2d'),pan=el.querySelector('.fpan'),mod=el.querySelector('.fmod'),cx=el.querySelector('.fcx');
 let camera=true,foco=null,cena='lote',atualL=null,dist='sede',vel=1,acum=0,antes=0,aberto=false,sujo=true,zoom=1,pan2={x:0,y:0};
 let tt;function toast(t){if(Pasto.ativa())Pasto.avisar(t);const e=el.querySelector('#ftoast');e.textContent=t;e.style.display='block';clearTimeout(tt);tt=setTimeout(()=>e.style.display='none',4200)}

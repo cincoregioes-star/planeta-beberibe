@@ -97,10 +97,13 @@ header h1{font-size:19px;margin-right:auto;text-shadow:0 2px 6px #000}
   <div class="acoes"><button data-fechar>Fechar</button></div>
 </div></div></div>
 
+<link rel="stylesheet" href="tema.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="data.js"></script>
 <script>
 const $=id=>document.getElementById(id), N=DISTRITOS.length;
+// botões de edição (imagens e pinos) só aparecem em ?editar
+document.body.classList.toggle('editar',new URLSearchParams(location.search).has('editar'));
 const guardar=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}, ler=(k,p)=>{try{return JSON.parse(localStorage.getItem(k))??p}catch(e){return p}};
 
 /* ---------- arte: enviada no aparelho (IndexedDB) ou arquivo img/ ---------- */
@@ -301,7 +304,7 @@ addEventListener('keydown',e=>{if(e.key=='Escape'){const j=[...document.querySel
 let som=true;const tocadores={};
 function audio(n){const u=arte(n);if(!u)return null;if(!tocadores[n]||tocadores[n].dataset.u!==u){tocadores[n]?.pause();const a=new Audio(u);a.dataset.u=u;a.loop=n=='musica';a.volume=n=='musica'?.35:.6;tocadores[n]=a}return tocadores[n]}
 function tocar(n){if(!som)return;const a=audio(n);if(a){if(!a.loop)a.currentTime=0;a.play().catch(()=>{})}}
-$('bSom').onclick=()=>{som=!som;if(typeof Som!=='undefined')Som.mudo=!som;$('bSom').textContent=som?'🔊':'🔇';if(som){tocar('musica');if(!arte('musica'))$('dica').textContent='Ainda não há sons. Envie os .mp3 em 🖼️ Imagens.'}else Object.values(tocadores).forEach(a=>a.pause())};
+$('bSom').onclick=()=>{som=!som;if(typeof Som!=='undefined')Som.mudo=!som;$('bSom').textContent=som?'🔊':'🔇';if(som){tocar('musica');if(!arte('musica'))$('dica').textContent='Ainda não há sons.'}else Object.values(tocadores).forEach(a=>a.pause())};
 
 (async()=>{
   addEventListener('resize',medir);medir();
