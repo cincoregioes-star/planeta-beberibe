@@ -102,7 +102,7 @@ const OPS={
  herb:{n:'Herbicida (mato)',maq:'pulv',ins:190,car:15,pode:s=>s.mato>10,fim:s=>{s.mato=3}},
  inset:{n:'Inseticida (inseto/ácaro)',maq:'pulv',ins:170,car:14,tipo:'inseticida',pode:s=>s.cult},
  fung:{n:'Fungicida (doença)',maq:'pulv',ins:210,car:14,tipo:'fungicida',pode:s=>s.cult},
- bio:{n:'Controle biológico',maq:'pulv',ins:260,car:0,pode:s=>s.cult&&s.praga,fim:s=>{if(Math.random()<.7)s.praga=null;else aviso('O controle biológico não bastou, repita.')}},
+ bio:{n:'Controle biológico',maq:'pulv',ins:260,car:0,pode:s=>s.cult&&s.praga,fim:s=>{if(Math.random()<.7){s.praga=null;s.protegido=120}else aviso('O controle biológico não bastou, repita.')}},
  capina:{n:'Capina manual (sem veneno)',maq:null,ins:320,vel:4,pode:s=>s.mato>10,fim:s=>{s.mato=8}},
  irrig:{n:'Irrigar',maq:'irrig',ins:60,pode:(s,l)=>l.agua!=='só chuva',fim:s=>{s.um=lim(s.um+35)}},
  enfardar:{n:'Enfardar a palha (vender)',maq:'enfard',pode:s=>!s.cult&&s.solo==='palhada',fim:(s,l)=>{const v=l.ha*260;S.din+=v;s.solo='bruto';aviso('Fardos vendidos por '+R(v))}}};
@@ -163,7 +163,7 @@ function iniciar(lid,opk){const l=lote(lid),s=S.lotes[lid],op=getOp({op:opk});
 function concluir(j){const l=lote(j.l),s=S.lotes[j.l],op=getOp(j);if(!s)return;
  if(op.colher){if(j.own&&(j.maq==='colM'||j.maq==='colG')&&!S.esteira[j.maq]&&s.um>60){s.compact=true;aviso(`${l.n}: pneu em solo molhado compactou a terra.`)}return colher(l,s,op.colher)}
  if(op.car!==undefined)s.carencia=Math.max(s.carencia,op.car);
- if(op.tipo){if(s.praga&&CULT[s.cult]?.praga[1]===op.tipo){s.praga=null;aviso(`${l.n}: praga controlada.`)}else aviso(`${l.n}: produto errado ou sem praga. Só gasto e carência.`)}
+ if(op.tipo){if(s.praga&&CULT[s.cult]?.praga[1]===op.tipo){s.praga=null;s.protegido=120;aviso(`${l.n}: praga controlada. Lavoura protegida por 120 dias.`)}else aviso(`${l.n}: produto errado ou sem praga. Só gasto e carência.`)}
  else op.fim(s,l);
  if(!op.cult)aviso(`${l.n}: ${op.n} concluído.`);else aviso(`${l.n}: ${CULT[op.cult].n} plantado.`)}
 function fatores(s,c){const media=s.dias?s.soma/s.dias:1;return{
@@ -211,7 +211,8 @@ function passarDia(){S.dia++;const{m,d}=data();
   s.mato=lim(s.mato+(s.um>30?.55:.12)*(s.direto?.6:1));s.carencia=Math.max(0,s.carencia-1);
   if(!s.cult)continue;const c=CULT[s.cult],ag=lim(1-Math.max(0,c.agua-s.um)/90-Math.max(0,s.um-c.agua-35)/150,c.perene?.7:.3,1);
   if(s.prog<1){s.prog=Math.min(1,s.prog+(.55+.45*ag)/c.dias);s.soma+=ag;s.dias++;if(s.prog>=1)aviso(`${l.n}: ${c.n} pronto para colher!`)}else s.maduro++;
-  if(!s.praga&&Math.random()<.008){s.praga=c.praga[0];aviso(`${l.n}: apareceu ${c.praga[0]}!`)}
+  s.protegido=Math.max(0,(s.protegido||0)-1);if(!s.praga)s.saude=Math.min(100,s.saude+.25);
+  if(!s.praga&&!s.protegido&&Math.random()<.008){s.praga=c.praga[0];aviso(`${l.n}: apareceu ${c.praga[0]}!`)}
   if(s.praga)s.saude=lim(s.saude-.9,30,100);
   if(s.mato>45)s.saude=lim(s.saude-.15,30,100);
   if(forte&&Math.random()<.05)s.saude=lim(s.saude-8,30,100)}
@@ -425,7 +426,7 @@ function desenhar(){const W=cv.width=cv.clientWidth*devicePixelRatio,H=cv.height
  else{const own=Object.keys(S.trat).sort().pop();if(own)spr('m'+own,n+.6,n*.5,2.2)}}
 
 const med=(n,v,max=100,txt)=>`<div class="fmed"><span>${n}</span><i><u style="width:${lim(v/max*100)}%"></u></i><span>${txt??Math.round(v)}</span></div>`;
-function proximo(l,s){if(!s.analise)return'Faça a análise de solo.';if(s.cult){if(s.praga)return`Combata: ${s.praga}.`;if(s.prog>=1)return'Colha agora.';if(s.mato>40)return'Controle o mato.';if(s.um<CULT[s.cult].agua-20)return l.agua==='só chuva'?'Falta água; aguarde chuva.':'Irrigue.';if(s.N<35)return'Faça adubação de cobertura.';return'Acompanhe o crescimento.'}
+function proximo(l,s){if(!s.analise)return'Faça a análise de solo.';if(s.cult){if(s.praga)return`Combata: ${s.praga}.`;if(s.prog>=1)return'Colha agora.';if(s.mato>40)return'Controle o mato.';if(s.um>CULT[s.cult].agua+35)return'Solo encharcado: não irrigue agora.';if(s.um<CULT[s.cult].agua-20)return l.agua==='só chuva'?'Falta água; aguarde chuva.':'Irrigue.';if(s.N<35)return'Faça adubação de cobertura.';return'Acompanhe o crescimento.'}
  if(s.pedra)return'Cate as pedras.';if(s.precisaArar)return'Are (ou subsole) antes de plantar de novo.';if(s.ph<5.5)return'Corrija a acidez com calagem.';if((s.semCalc||0)>=3)return'Hora da calagem: 3 colheitas sem calcário.';if(s.cult&&faseMato(s.mato)>1)return`Tem ${MATOS[faseMato(s.mato)]}: ${faseMato(s.mato)<3?'passe a capinadeira ou o herbicida':'aplique herbicida ou capine à mão'}.`;if(s.compact)return'Subsole para descompactar.';if(s.solo==='bruto')return s.mato>30?'Roce ou are o terreno.':'Are ou gradeie.';if(s.solo==='arado')return'Passe a grade.';return'Escolha a cultura e plante.'}
 let tocando=false;pan.addEventListener('pointerdown',()=>tocando=true);addEventListener('pointerup',()=>setTimeout(()=>tocando=false,50));
 function painelAereo(){const d=D.find(d=>d.id===dist),meus=LOTES.filter(l=>l.d===dist&&S.lotes[l.id]).length;
@@ -447,7 +448,7 @@ function painel(){if(cena==='demo'&&demo.contrato){const h=`<b>Contrato de ${dem
  if(!s){por(`<b>${l.n}</b><small>${dn} · ${l.ha} ha · solo ${SOLOS[l.solo].n} · água: ${l.agua}</small><div class="ops"><button data-a="comprar">Comprar por ${R(l.preco)}</button><button data-a="terras">Ver outros lotes</button></div>`);return}
  const job=S.jobs.find(j=>j.l===l.id);
  let h=`<div class="ops"><button data-a="aerea:${l.d}">🛩️ Vista aérea</button></div><b>${l.n}</b><small>${dn} · ${l.ha} ha · ${SOLOS[l.solo].n} · ${l.agua}</small>`;
- h+=s.cult?`<small>🌱 ${CULT[s.cult].n}${s.praga?' · ⚠️ '+s.praga:''}${s.carencia>0?` · carência ${Math.ceil(s.carencia)} d`:''}</small>${med('Crescimento',s.prog*100,100,Math.round(s.prog*100)+'%')}${med('Saúde',s.saude)}`:`<small>Solo: ${s.solo}${s.pedra?' · com pedras':''}${s.compact?' · compactado':''}</small>`;
+ h+=s.cult?`<small>🌱 ${CULT[s.cult].n}${s.praga?' · ⚠️ '+s.praga:''}${s.carencia>0?` · carência ${Math.ceil(s.carencia)} d`:''}${s.protegido>0?` · 🛡️ protegida ${s.protegido} d`:''}</small>${med('Crescimento',s.prog*100,100,Math.round(s.prog*100)+'%')}${med('Saúde',s.saude)}`:`<small>Solo: ${s.solo}${s.pedra?' · com pedras':''}${s.compact?' · compactado':''}</small>`;
  h+=med('Umidade',s.um)+med('Mato',s.mato);
  h+=s.analise?med('pH',s.ph,7,s.ph)+med('Nitrogênio',s.N)+med('Fósforo',s.P)+med('Potássio',s.K)+med('Mat. orgânica',s.mo,5,s.mo.toFixed(1)):'';
  h+=`<p>👉 ${proximo(l,s)}</p>`;
