@@ -144,7 +144,7 @@ function cartao(foco){const s=st(),f=fazenda(),c=INST[foco],cria=CRIACAO.include
  const casa=Object.entries(BICHOS).filter(([,b])=>b.casa===foco);
  for(const[k,b]of casa){const r=f.reb[k]||{n:0},lote=b.cap<=40?(k==='abelha'?5:1):b.cap<=200?20:500;
   d+=`<p><b>${b.n}</b>: ${r.n} de ${cap(f,b)}</p>`+(r.n?A.med('Saúde',r.saude??100)+(b.engorda?A.med('Engorda',(r.idade||0),b.engorda[0],Math.round(Math.min(100,(r.idade||0)/b.engorda[0]*100))+'%'):b.prod?`<small>Produz ${PRODS[b.prod[0]].n.toLowerCase()} todo dia${b.come?' · come '+fmt(b.come*r.n)+' kg/dia':''}</small>`:A.med('Treino',r.treino||0)):'');
-  d+='<div class="ops">';if(!(b.engorda&&r.n))d+=bt(`compra:${k}:${lote}`,`Comprar ${lote}`,A.R(lote*b.p));
+  d+='<div class="ops">';d+=bt(`compra:${k}:${lote}`,`Comprar ${lote}`,A.R(lote*b.p));if(lote===1&&cap(f,b)-r.n>=10)d+=bt(`compra:${k}:10`,'Comprar 10',A.R(10*b.p));
   if(r.n){if(b.engorda)d+=bt('vende:'+k,r.pronto?'Vender lote':'Vender antes da hora',A.R(valor(k,r)));else d+=bt('vende1:'+k,'Vender '+lote,A.R(Math.min(lote,r.n)*b.p*.7*(1+(r.treino||0)/100)));
    if(k==='cavalo')d+=bt('treina:'+k,'Montar e treinar',r.montou===A.S().dia?'volte amanhã':'vale mais treinado');d+=bt('limpa:'+k,'Limpar / manejar',`há ${r.limpo||0} dias`);if(k!=='abelha')d+=bt('vacina:'+k,'Vacinar / sanidade',A.R(Math.max(40,r.n*b.p*.02)))}d+='</div>'}
  if(foco==='estufa'){d+='<small>Irrigação por gotejamento. Faça o manejo a cada 12 dias.</small>'+s.canteiros.map((cn,i)=>cn?`<p>Canteiro ${i+1}: ${HORTA[cn.k].n}</p>${A.med('Ciclo',cn.d,HORTA[cn.k].dias,Math.round(cn.d/HORTA[cn.k].dias*100)+'%')}<div class="ops">${cn.d>=HORTA[cn.k].dias?bt('colhe:'+i,'Colher'):bt('cuida:'+i,'Manejo',`há ${cn.cuidado} dias`)}</div>`:`<p>Canteiro ${i+1}: vazio</p><div class="ops">${Object.entries(HORTA).map(([k,v])=>bt(`semeia:${i}:${k}`,v.n,A.R(v.sem))).join('')}</div>`).join('')}
@@ -170,7 +170,9 @@ function acao(a){const[c,k,q]=a.split(':'),S=A.S(),s=st();
  else if(c==='palha'){const f=fazenda();if(f.palha[k]>0)A.toast('A cama ainda está boa.');else if(gasta(300)){f.palha[k]=30;A.toast('Palha colocada.')}}
  else if(c==='treina'){const r=fazenda().reb[k];if(r.montou===S.dia)A.toast('O cavalo já treinou hoje.');else{r.montou=S.dia;r.treino=Math.min(100,(r.treino||0)+10);A.toast('Treino feito: '+r.treino+'%')}}
  else if(c==='inst'){if(gasta(INST[k].p)){(CRIACAO.includes(k)?fazenda():s).inst[k]=1;A.aviso(INST[k].n+': pronto!')}}
- else if(c==='compra'){const f=fazenda(),b=BICHOS[k],r=f.reb[k]??={n:0},n=Math.min(+q,cap(f,b)-r.n);if(!n)A.toast('Lotado.');else if(gasta(n*b.p)){if(!r.n)Object.assign(r,{saude:100,limpo:0,vac:0,idade:0,pronto:false});r.n+=n}}
+ else if(c==='compra'){const f=fazenda(),b=BICHOS[k],r=f.reb[k]??={n:0},n=Math.min(+q,cap(f,b)-r.n);if(!n)A.toast('Lotado.');else if(gasta(n*b.p)){if(!r.n)Object.assign(r,{saude:100,limpo:0,vac:0,idade:0,pronto:false});
+  /* quem chega entra novo e saudável: o lote passa a valer a média */
+  else{const t=r.n+n;r.saude=((r.saude??100)*r.n+100*n)/t;r.idade=(r.idade||0)*r.n/t;if(b.engorda)r.pronto=r.idade>=b.engorda[0]}r.n+=n}}
  else if(c==='vende'){const r=fazenda().reb[k];S.din+=valor(k,r);A.aviso(`Venda de ${BICHOS[k].n}: ${A.R(valor(k,r))}`);fazenda().reb[k]={n:0}}
  else if(c==='vende1'){const r=fazenda().reb[k],b=BICHOS[k],n=Math.min(r.n,b.cap<=40?(k==='abelha'?5:1):20);S.din+=n*b.p*.7*(1+(r.treino||0)/100);r.n-=n}
  else if(c==='limpa'){fazenda().reb[k].limpo=0;A.toast('Limpeza feita.')}

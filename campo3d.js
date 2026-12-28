@@ -456,6 +456,9 @@ if(S.op==='rocar'&&S.fase==='campo'&&liga&&(!S.manual||Math.abs(ds)>.001)){const
  const orbita=(tx,ty,tz,a,d,e)=>{e=lim(e,.08,1.5);cam.position.set(tx+Math.sin(a)*d*Math.cos(e),ty+d*Math.sin(e),tz+Math.cos(a)*d*Math.cos(e));cam.lookAt(tx,ty,tz);cam.fov=46};
   if(modo===1){S.yaw=lim(S.yaw,-1.9,1.9);const cb=!!ativo.molinete,f=cb?2.45:ativo.olho?ativo.olho[0]:-.12,h=cb?4.25:ativo.olho?ativo.olho[1]:2.5;if(ativo.vidro)ativo.vidro.visible=false;
   const px=x+Math.sin(rumo)*f,pz=z+Math.cos(rumo)*f,a=rumo+S.yaw;cam.position.set(px,h,pz);cam.lookAt(px+Math.sin(a)*10,h-(cb?4:1.9)+S.incl*7,pz+Math.cos(a)*10);cam.fov=lim(62/zoom,25,85)}
+ else if(modo===0&&S.veic.sprite&&ativo===S.veic&&!S.manual){/* a colhedora é uma foto de três quartos: a câmera acompanha pela frente e de lado, para ela andar para onde aponta */
+  const s=S.chega||Math.cos(rumo)<=0?1:-1,alvo=rumo-s*.96;S.ang=S.ang===null?alvo:S.ang+dif(alvo,S.ang)*Math.min(1,o.dt*2.5);
+  orbita(x,1.6,z,S.ang+S.yaw,16*longe*(o.W<=700?1.35:1),.34+S.incl)}
  else if(modo===0){const reboca=!!S.imp&&ativo===S.veic,frente=reboca?-1.5:3.5,alvo=rumo+PI+(reboca?.4:0);S.ang=S.ang===null?alvo:S.ang+dif(alvo,S.ang)*Math.min(1,o.dt*(S.manual?3.5:2.2));
   orbita(x+Math.sin(rumo)*frente,1.2,z+Math.cos(rumo)*frente,S.ang+S.yaw,(reboca?18:15)*longe*(o.W<=700?(ativo.molinete?1.6:1.25):1),(o.W<=700?.42:reboca?.4:.32)+S.incl)}
  else if(modo===2)orbita(0,0,0,PI+.5+S.yaw,(S.op==='ver'?70:88)*K*longe,.64+S.incl);
@@ -468,7 +471,7 @@ if(S.op==='rocar'&&S.fase==='campo'&&liga&&(!S.manual||Math.abs(ds)>.001)){const
  cabine.style.display=moldura.style.display=naCabine?'block':'none';
  if(naCabine){Object.assign(cabine.style,{left:A.x+'px',top:A.y+'px',width:A.w+'px',height:A.h+'px'});Object.assign(moldura.style,{left:A.x+'px',top:A.y+'px',width:A.w+'px',height:A.h+'px'});const d=Math.min(A.w*.44,A.h*.55);
   Object.assign(volante.style,{left:(A.w-d)/2+'px',top:A.h-d*.56+'px',width:d+'px',height:d+'px',transform:`rotate(${-S.leme*150}deg)`})}
- if(S.veic.sprite){const v=S.veic,a=new T.Vector3(1,0,0).applyQuaternion(cam.quaternion),arvoreNaDireita=-a.x>0;v.sprite.material.map=v.foto.tex[arvoreNaDireita?0:1];v.sprite.center.x=arvoreNaDireita?.45:.55;v.sprite.visible=S.cam!==1}
+ if(S.veic.sprite){const v=S.veic,a=new T.Vector3(1,0,0).applyQuaternion(cam.quaternion),g=S.veic.g.rotation.y,frente=Math.sin(g)*a.x+Math.cos(g)*a.z,paraDireita=Math.abs(frente)>.2?frente>0:-a.x>0;v.sprite.material.map=v.foto.tex[paraDireita?0:1];v.sprite.center.x=paraDireita?.45:.55;v.sprite.visible=S.cam!==1}
  guias();
  cam.aspect=o.W/o.H;cam.setViewOffset(o.W,o.H,o.W/2-(o.area.x+o.area.w/2),o.H/2-(o.area.y+o.area.h/2),o.W,o.H);cam.updateProjectionMatrix();
 
