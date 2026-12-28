@@ -74,8 +74,12 @@ const SOZINHAS={E_TORAS:{pref:'toras',r:.55,wb:4,sombra:[1.7,4],olho:[2.7,3.1],r
  E_PULV:{pref:'pulv',r:.89,wb:3,sombra:[2.1,2.8],olho:[2.45,3.35],rodas:['fl','fr','rl','rr']}};
 function autonoma(n){const A=SOZINHAS[n],m=modelos[n].clone(true),g=new T.Group();g.add(sombra(...A.sombra),m);cena.add(g);
  return{g,m,cabineAlta:true,olho:A.olho,rodas:rodasDe(m,A.pref,A.rodas.map(k=>[k,A.r,k[0]==='f'?'frente':undefined])),wb:A.wb}}
-function harvester(){const f=foto('m26'),g=new T.Group(),sp=new T.Sprite(new T.SpriteMaterial({map:f.tex[0],alphaTest:.2}));
- sp.center.set(.45,.08);sp.scale.set(7.4,7.4*f.asp,1);g.add(sombra(2.4,3.2),sp);cena.add(g);return{g,m:g,sprite:sp,foto:f,cabineAlta:true,olho:[2.2,3.6],rodas:[],wb:3}}
+/* máquinas sem modelo 3D: usam a própria foto, para aparecer a máquina certa de cada serviço.
+   l=largura na cena; corte=onde trabalha (metros à frente do centro); costas=foto tirada por trás */
+const FOTOS={m14:{l:9,corte:3.5},m15:{l:10},m16:{l:8.5},m19:{l:9.5},m20:{l:9.5},m21:{l:7.5},m23:{l:8},m24:{l:8,costas:true},m25:{l:9},m26:{l:7.4,cx:.45}};
+const fotoDe=(op,I)=>op==='img'&&FOTOS[I.arq]?I.arq:op==='enfardar'?'m19':op==='rocar'?'m21':null;
+function maqFoto(arq){const c=FOTOS[arq],f=foto(arq),g=new T.Group(),sp=new T.Sprite(new T.SpriteMaterial({map:f.tex[0],alphaTest:.2}));
+ sp.center.set(c.cx||.5,.1);sp.scale.set(c.l,c.l*f.asp,1);g.add(sombra(2.4,3.2),sp);cena.add(g);return{g,m:g,sprite:sp,foto:f,info:c,cabineAlta:true,olho:[2.2,3.6],rodas:[],wb:3}}
 function reboque(n){const I=IMP[n],m=modelos[n].clone(true),g=new T.Group();m.scale.setScalar(I.e);m.position.z=-I.frente;
  /* o carretel vem centrado fora do chão: apoia e encosta a ponta no engate */
  if(n==='E_CARRETEL'){m.position.set(0,0,0);const b=new T.Box3().setFromObject(m);m.position.set(0,-b.min.y,-b.max.z)}
@@ -126,19 +130,20 @@ function nova(o){
 }
 const padrao=(n)=>{const i=img(n);if(!i.complete||!i.naturalWidth)return null;const q=document.createElement('canvas');q.width=q.height=8*PPM;q.getContext('2d').drawImage(i,0,0,8*PPM,8*PPM);return S.k.createPattern(q,'repeat')};
 function montar(){const cfg=S.cfg,colher=S.op==='colher';
- const rocar=S.op==='rocar',m3=S.op==='img'?MAQ3D[S.img.arq]||'ARADO':null,nomes=S.op==='img'?(sozinha(m3)?[m3]:['TRATOR',m3]):S.op==='ver'?['TRATOR']:colher?['COLHEITADEIRA','TRATOR','CARRETA']:rocar?['ROCADEIRA']:['TRATOR',cfg.imp];nomes.filter(n=>ARQ[n]).forEach(pedir);
- const florestal=m3==='FLORESTAL',de=padrao(cfg.de),para=padrao(cfg.para);S.floresta=null;if(florestal?!foto('m26'):!nomes.every(n=>modelos[n]))return false;if(!de||!para)return false;
+ const rocar=S.op==='rocar',fa=fotoDe(S.op,S.img),m3=S.op==='img'?MAQ3D[S.img.arq]||'ARADO':null,nomes=fa?[]:S.op==='img'?(sozinha(m3)?[m3]:['TRATOR',m3]):S.op==='ver'?['TRATOR']:colher?['COLHEITADEIRA','TRATOR','CARRETA']:rocar?['ROCADEIRA']:['TRATOR',cfg.imp];nomes.filter(n=>ARQ[n]).forEach(pedir);
+ const florestal=m3==='FLORESTAL',de=padrao(cfg.de),para=padrao(cfg.para);S.floresta=null;if(fa?!foto(fa):!nomes.every(n=>modelos[n]))return false;if(!de||!para)return false;
  S.para=para;S.k.fillStyle=de;S.k.fillRect(0,0,S.k.canvas.width,S.k.canvas.height);
  cena.children.filter(o=>o.userData.veiculo).forEach(o=>cena.remove(o));
  const marca=v=>{v.g.userData.veiculo=true;return v};
- if(S.op==='img'){S.proprio=sozinha(m3)?m3:null;
-  if(S.proprio)S.veic=marca(florestal?harvester():m3==='COLHEITADEIRA'?colheitadeira():autonoma(m3));else{S.veic=marca(trator());S.imp=marca(reboque(m3))}
+ if(S.op==='img'){S.proprio=fa?'FOTO':sozinha(m3)?m3:null;
+  if(S.proprio)S.veic=marca(fa?maqFoto(fa):m3==='COLHEITADEIRA'?colheitadeira():autonoma(m3));else{S.veic=marca(trator());S.imp=marca(reboque(m3))}
   const v=S.lav;if(florestal){S.floresta=Floresta.criar(grupo,S.c,L,K,tex);S.celulas=null}else if(S.img.broto)broto();else if(v){plantas(v.img+'.webp',v.h,v.a,v.d*Math.sqrt(K),v.d*Math.sqrt(K),true);if(!S.img.corta)S.celulas=null}else S.celulas=null}
  else if(S.op==='ver'){S.veic=marca(trator());S.veic.g.position.set(W/2-4,0,L/2+4.5);S.veic.g.rotation.y=-PI/2;S.cam=2;S.celulas=null;
   const v=S.lav,f=S.mato;if(f)plantas('p-mato.webp',[0,.45,.8,1.3][f],MATO,[0,3.4,2.5,1.9][f]*Math.sqrt(K),[0,3.1,2.3,1.7][f]*Math.sqrt(K),true);
   if(v){const fileira=v.d<=1.3;plantas(v.img+'.webp',v.h,v.a,v.d*Math.sqrt(K)*(fileira?1.5:1),v.d*Math.sqrt(K)*(fileira?.68:1),true)}}
  else if(colher){S.veic=marca(colheitadeira());S.apoio=marca(trator());S.reb=marca(reboque('CARRETA'));S.apoio.g.position.set(W/2+6,0,L/2+10);S.apoio.g.rotation.y=PI;plantio(S.cultura,true)}
- else if(rocar){S.veic=marca(rocadeira());plantas('p-mato.webp',1.1,MATO,1.3*Math.sqrt(K),1.2*Math.sqrt(K),true)}
+ else if(rocar){S.veic=marca(maqFoto(fa));plantas('p-mato.webp',1.1,MATO,1.3*Math.sqrt(K),1.2*Math.sqrt(K),true)}
+ else if(fa){S.proprio='FOTO';S.veic=marca(maqFoto(fa))}
  else{S.veic=marca(trator());S.imp=marca(reboque(cfg.imp));if(S.op==='plantar')broto();if(S.op==='carregar'){plantio(S.cultura);if(CULTURA[S.cultura].perene)S.celulas=null}}
  S.piso.visible=true;S.pronto=true;return true}
 /* lavoura em pé (colheita) ou brotos (plantio) */
@@ -421,7 +426,7 @@ function quadro(antes,o){
   const[dx,dz]=puxar(S.imp,h[0],h[1],S.veic.g.rotation.y,S.chega?.55:alto);girar(S.imp,ds,0);
   if(noCampo&&!alto&&liga&&(ds>0||!S.manual)){const m=S.imp.I.frente*S.imp.I.e*.8;trabalhar(h[0]-dx*m,h[1]-dz*m,dx,dz,c.lw*1.04)}}
 if(S.img?.pedra&&S.op==='img'&&S.fase==='campo'&&liga&&!o.parado&&Math.abs(ds)>.001&&performance.now()-(S.tPedra||0)>3800){S.tPedra=performance.now();Som.toca('pedras',.6)}
-if(S.proprio&&S.fase==='campo'&&liga&&(!S.manual||Math.abs(ds)>.001)){const g=S.veic.g,fx=Math.sin(g.rotation.y),fz=Math.cos(g.rotation.y),f=S.proprio==='COLHEITADEIRA'?4.4:-2;
+if(S.proprio&&S.fase==='campo'&&liga&&(!S.manual||Math.abs(ds)>.001)){const g=S.veic.g,fx=Math.sin(g.rotation.y),fz=Math.cos(g.rotation.y),f=S.proprio==='COLHEITADEIRA'?4.4:S.veic.info?.corte??-2;
   if(Math.abs(g.position.z)<L/2+3)trabalhar(g.position.x+fx*f,g.position.z+fz*f,fx,fz,S.proprio==='COLHEITADEIRA'?5.9:c.lw*1.1);
   if(dt&&S.veic.molinete)S.veic.molinete.rotation.x+=dt*5}
 if(S.op==='rocar'&&S.fase==='campo'&&liga&&(!S.manual||Math.abs(ds)>.001)){const g=S.veic.g,fx=Math.sin(g.rotation.y),fz=Math.cos(g.rotation.y);
@@ -457,7 +462,7 @@ if(S.op==='rocar'&&S.fase==='campo'&&liga&&(!S.manual||Math.abs(ds)>.001)){const
   if(modo===1){S.yaw=lim(S.yaw,-1.9,1.9);const cb=!!ativo.molinete,f=cb?2.45:ativo.olho?ativo.olho[0]:-.12,h=cb?4.25:ativo.olho?ativo.olho[1]:2.5;if(ativo.vidro)ativo.vidro.visible=false;
   const px=x+Math.sin(rumo)*f,pz=z+Math.cos(rumo)*f,a=rumo+S.yaw;cam.position.set(px,h,pz);cam.lookAt(px+Math.sin(a)*10,h-(cb?4:1.9)+S.incl*7,pz+Math.cos(a)*10);cam.fov=lim(62/zoom,25,85)}
  else if(modo===0&&S.veic.sprite&&ativo===S.veic&&!S.manual){/* a colhedora é uma foto de três quartos: a câmera acompanha pela frente e de lado, para ela andar para onde aponta */
-  const s=S.chega||Math.cos(rumo)<=0?1:-1,alvo=rumo-s*.96;S.ang=S.ang===null?alvo:S.ang+dif(alvo,S.ang)*Math.min(1,o.dt*2.5);
+  const s=S.chega||Math.cos(rumo)>0?-1:1,alvo=rumo-s*(S.veic.info.costas?PI-.96:.96);S.ang=S.ang===null?alvo:S.ang+dif(alvo,S.ang)*Math.min(1,o.dt*2.5);
   orbita(x,1.6,z,S.ang+S.yaw,16*longe*(o.W<=700?1.35:1),.34+S.incl)}
  else if(modo===0){const reboca=!!S.imp&&ativo===S.veic,frente=reboca?-1.5:3.5,alvo=rumo+PI+(reboca?.4:0);S.ang=S.ang===null?alvo:S.ang+dif(alvo,S.ang)*Math.min(1,o.dt*(S.manual?3.5:2.2));
   orbita(x+Math.sin(rumo)*frente,1.2,z+Math.cos(rumo)*frente,S.ang+S.yaw,(reboca?18:15)*longe*(o.W<=700?(ativo.molinete?1.6:1.25):1),(o.W<=700?.42:reboca?.4:.32)+S.incl)}
@@ -466,6 +471,8 @@ if(S.op==='rocar'&&S.fase==='campo'&&liga&&(!S.manual||Math.abs(ds)>.001)){const
   /* o chão acompanha o dedo */
   S.foco[0]=lim(S.foco[0]-ax*p*Math.cos(a)-ay*p*Math.sin(a),-W/2-25,W/2+25);S.foco[1]=lim(S.foco[1]+ax*p*Math.sin(a)-ay*p*Math.cos(a),-L/2-25,L/2+25);
   orbita(S.foco[0],1,S.foco[1],a,d,.6+S.incl)}
+ /* a câmera não entra no celeiro nem nos silos: passa por cima */
+ if(modo===0&&solidos.some(([a,b,r])=>r>2&&Math.hypot(cam.position.x-a,cam.position.z-b)<r+5)&&cam.position.y<17){cam.position.y=17;cam.lookAt(x,1.6,z)}
  /* 1ª pessoa: moldura da cabine e volante que gira com a direção */
  const naCabine=modo===1&&cabine.complete&&cabine.naturalWidth>0,A=o.area;
  cabine.style.display=moldura.style.display=naCabine?'block':'none';

@@ -93,3 +93,7 @@ body:has(#faz[style*="block"]) #bDuvidas,body:has(.janela[style*="grid"]) #bDuvi
 #faz .fmod .fanimais>div{font-size:14px}
 #faz #ftoast{z-index:7}
 #faz #ftoast{top:auto;bottom:calc(var(--doca) + 10px);left:50%;transform:translateX(-50%)}
+
+/* durante o serviço em 3D o guia sai da frente e o aviso não cobre o botão Eu dirijo */
+#faz.f3d .fguia{display:none!important}
+#faz.f3d #ftoast{bottom:calc(var(--doca) + 84px)}

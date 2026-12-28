@@ -363,7 +363,7 @@ const colh3d=()=>{if(Campo3D.falhou())return null;
  if(cena==='demo')return demo;
  if(cena!=='lote'||!atualL)return null;const j=S.jobs.find(j=>j.l===atualL&&tipo3(j));if(!j)return vista();
  const op=tipo3(j);j.id??=Math.random().toString(36).slice(2);const h={chave:j.id,tam:tamanho(lote(j.l).ha),op,maq:j.maq,cultura:/^(plantar|colher):/.test(j.op)?j.op.split(':')[1]:'milho',dirigir:j.dirigir,classe:j.trator,job:j};return op==='img'?imagem3(j,h):h};
-function ver3d(dt){const h=colh3d();if(!h){Campo3D.mostrar(false);el.classList.remove('fdir');return false}
+function ver3d(dt){const h=colh3d();el.classList.toggle('f3d',!!h&&!h.vista);if(!h){Campo3D.mostrar(false);el.classList.remove('fdir');return false}
  const man=Campo3D.manual();el.classList.toggle('fdir',man);
  const cel=cv.clientWidth<=700,topo=el.querySelector('.fbar').offsetHeight,W=cv.clientWidth,H=cv.clientHeight,
  area=man||el.classList.contains('fsem')?{x:0,y:topo,w:W,h:H-topo}:{x:0,y:topo,w:cel?W:W-pan.offsetWidth-8,h:(cel?H-pan.offsetHeight-8:H)-topo},parado=!vel||mod.style.display==='grid';
