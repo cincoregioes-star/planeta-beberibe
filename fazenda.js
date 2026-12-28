@@ -660,6 +660,6 @@ function abrir(id){dist=id||dist;aberto=true;el.style.display='block';window.pau
  const meu=Object.keys(S.lotes).find(k=>lote(k).d===dist);atualL=meu||LOTES.find(l=>l.d===dist).id;pan2={x:0,y:0};zoom=1;cena='aerea';mod.style.display='none';painel();hud();antes=performance.now();requestAnimationFrame(quadro);}
 function fechar(){aberto=false;MouseCam.ligar(false);Campo3D.mostrar(false);el.classList.remove('fdir');Som.parar_tudo();el.style.display='none';musica.pause();salvar();window.voltarPlaneta?.(querSom)}
 Sitio.ligar({S:()=>S,data,aviso,toast,R,lim,med,lin,pronta,abrirMod,painel,dist:()=>dist,fazendas:()=>D,nomeFaz:id=>D.find(d=>d.id===id).nome,irFaz:id=>{dist=id},pasto:abrirPasto});
-function abrirPasto(){mod.style.display='none';Pasto.abrir({dist:()=>dist,R,aviso,din:()=>S.din,acao:a=>{Sitio.acao(a);salvar();painel();hud();sujo=true},voltar:()=>{painel();hud();sujo=true}})}
+function abrirPasto(){mod.style.display='none';Pasto.abrir({dist:()=>dist,data:()=>el.querySelector('#fdata').textContent,milho:()=>S.silo.milho||0,R,aviso,din:()=>S.din,acao:a=>{Sitio.acao(a);salvar();painel();hud();sujo=true},voltar:()=>{painel();hud();sujo=true}})}
 window.Fazenda={abrir,estado:()=>S,naTela:()=>cena==='lote'?atualL:null,nome:id=>lote(id).n,dia:passarDia,ver,iniciar,jobs:()=>S.jobs};
 })();
