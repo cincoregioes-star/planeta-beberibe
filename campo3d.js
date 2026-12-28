@@ -74,12 +74,12 @@ const SOZINHAS={E_TORAS:{pref:'toras',r:.55,wb:4,sombra:[1.7,4],olho:[2.7,3.1],r
  E_PULV:{pref:'pulv',r:.89,wb:3,sombra:[2.1,2.8],olho:[2.45,3.35],rodas:['fl','fr','rl','rr']}};
 function autonoma(n){const A=SOZINHAS[n],m=modelos[n].clone(true),g=new T.Group();g.add(sombra(...A.sombra),m);cena.add(g);
  return{g,m,cabineAlta:true,olho:A.olho,rodas:rodasDe(m,A.pref,A.rodas.map(k=>[k,A.r,k[0]==='f'?'frente':undefined])),wb:A.wb}}
-/* máquinas sem modelo 3D: usam a própria foto, para aparecer a máquina certa de cada serviço.
-   l=largura na cena; corte=onde trabalha (metros à frente do centro); costas=foto tirada por trás */
-const FOTOS={m14:{l:9,corte:3.5},m15:{l:10},m16:{l:8.5},m19:{l:9.5},m20:{l:9.5},m21:{l:7.5},m23:{l:8},m24:{l:8,costas:true},m25:{l:9},m26:{l:7.4,cx:.45}};
-const fotoDe=(op,I)=>op==='img'&&FOTOS[I.arq]?I.arq:op==='enfardar'?'m19':op==='rocar'?'m21':null;
+/* só as colhedoras de cana e de eucalipto usam a própria foto; o resto é trator em 3D, que vira e gira as rodas.
+   l=largura na cena; corte=onde trabalha (metros à frente do centro) */
+const FOTOS={m14:{l:9,corte:3.5},m26:{l:7.4,cx:.45}};
+const fotoDe=(op,I)=>op==='img'&&FOTOS[I.arq]?I.arq:null;
 function maqFoto(arq){const c=FOTOS[arq],f=foto(arq),g=new T.Group(),sp=new T.Sprite(new T.SpriteMaterial({map:f.tex[0],alphaTest:.2}));
- sp.center.set(c.cx||.5,.1);sp.scale.set(c.l,c.l*f.asp,1);g.add(sombra(2.4,3.2),sp);cena.add(g);return{g,m:g,sprite:sp,foto:f,info:c,cabineAlta:true,olho:[2.2,3.6],rodas:[],wb:3}}
+ sp.center.set(c.cx||.5,.1);sp.scale.set(c.l,c.l*f.asp,1);const sb=sombra(2.6,c.l*.72);g.add(sb,sp);cena.add(g);return{g,m:g,sprite:sp,sombra:sb,foto:f,info:c,cabineAlta:true,olho:[2.2,3.6],rodas:[],wb:3}}
 function reboque(n){const I=IMP[n],m=modelos[n].clone(true),g=new T.Group();m.scale.setScalar(I.e);m.position.z=-I.frente;
  /* o carretel vem centrado fora do chão: apoia e encosta a ponta no engate */
  if(n==='E_CARRETEL'){m.position.set(0,0,0);const b=new T.Box3().setFromObject(m);m.position.set(0,-b.min.y,-b.max.z)}
@@ -113,9 +113,17 @@ function foto(arq){let f=fotos[arq];if(!f){f=fotos[arq]={i:new Image()};f.i.src=
   f.asp=i.naturalHeight/i.naturalWidth;f.tex=[1,-1].map(lado=>{const q=document.createElement('canvas');q.width=i.naturalWidth;q.height=i.naturalHeight;const g=q.getContext('2d');if(lado<0){g.translate(q.width,0);g.scale(-1,1)}g.drawImage(i,0,0);const t=new T.CanvasTexture(q);t.encoding=T.sRGBEncoding;return t})}
  return f}
 /* jato do canhão de irrigação, preso no alto do carretel */
-function jato(v,t){const f=foto('jato');if(!f)return;
- if(!v.jato){v.jato=new T.Sprite(new T.SpriteMaterial({map:f.tex[0],transparent:true,depthWrite:false}));v.jato.center.set(.05,.06);v.jato.position.set(0,2.2,-1);v.g.add(v.jato)}
- const w=11*(1+Math.sin(t*9)*.03);v.jato.scale.set(w,w*f.asp,1);v.jato.material.opacity=.85+Math.sin(t*23)*.12;v.jato.visible=true}
+/* cada bico: [rumo na máquina (0 e PI = lados; PI/2 = para trás), x, z, comprimento] */
+const BICOS={m22:[[.28,0,-.6,10],[-.28,0,-1.4,8],[PI+.28,0,-1.4,8],[PI-.28,0,-.6,10]],
+ m10:[[.16,.8,-.4,6],[-.2,.8,-1.2,4.5],[PI-.16,-.8,-.4,6],[PI+.2,-.8,-1.2,4.5],[PI/2-.38,-.7,-1.6,5],[PI/2+.38,.7,-1.6,5]]};
+function jato(v,t,bicos,alto){const f=foto('jato');if(!f)return;
+ /* o bico fica no canto de baixo da foto; um plano em pé e outro deitado, para aparecer de qualquer lado */
+ if(!v.jatos){const mat=(o)=>new T.MeshBasicMaterial({map:f.tex[0],transparent:true,depthWrite:false,side:T.DoubleSide,opacity:o});
+  const pe=new T.PlaneGeometry(1,1).translate(.45,.44,0),deitado=new T.PlaneGeometry(1,.5).translate(.45,0,0).rotateX(-PI/2);
+  v.jatos=bicos.map(([rumo,x,z])=>{const g=new T.Group(),a=new T.Mesh(pe,mat(.95)),b=new T.Mesh(deitado,mat(.55));g.add(a,b);g.rotation.y=rumo;g.position.set(x,0,z);v.g.add(g);return g})}
+ v.jatos.forEach((g,i)=>{const w=bicos[i][3]*(1+Math.sin(t*9+i*2)*.04);g.position.y=alto;g.scale.set(w,w*f.asp,w);g.visible=true})}
+/* a lavoura abaixa em volta da máquina, para ela não sumir no meio da cana */
+const perto={value:new T.Vector2(1e5,1e5)};
 function nova(o){
  medir(o.tam||1.35);cenario();
  if(grupo){S?.chao.dispose();cena.remove(grupo)}grupo=new T.Group();cena.add(grupo);
@@ -142,17 +150,18 @@ function montar(){const cfg=S.cfg,colher=S.op==='colher';
   const v=S.lav,f=S.mato;if(f)plantas('p-mato.webp',[0,.45,.8,1.3][f],MATO,[0,3.4,2.5,1.9][f]*Math.sqrt(K),[0,3.1,2.3,1.7][f]*Math.sqrt(K),true);
   if(v){const fileira=v.d<=1.3;plantas(v.img+'.webp',v.h,v.a,v.d*Math.sqrt(K)*(fileira?1.5:1),v.d*Math.sqrt(K)*(fileira?.68:1),true)}}
  else if(colher){S.veic=marca(colheitadeira());S.apoio=marca(trator());S.reb=marca(reboque('CARRETA'));S.apoio.g.position.set(W/2+6,0,L/2+10);S.apoio.g.rotation.y=PI;plantio(S.cultura,true)}
- else if(rocar){S.veic=marca(maqFoto(fa));plantas('p-mato.webp',1.1,MATO,1.3*Math.sqrt(K),1.2*Math.sqrt(K),true)}
- else if(fa){S.proprio='FOTO';S.veic=marca(maqFoto(fa))}
+ else if(rocar){S.veic=marca(rocadeira());plantas('p-mato.webp',1.1,MATO,1.3*Math.sqrt(K),1.2*Math.sqrt(K),true)}
  else{S.veic=marca(trator());S.imp=marca(reboque(cfg.imp));if(S.op==='plantar')broto();if(S.op==='carregar'){plantio(S.cultura);if(CULTURA[S.cultura].perene)S.celulas=null}}
  S.piso.visible=true;S.pronto=true;return true}
 /* lavoura em pé (colheita) ou brotos (plantio) */
 function cruzes(w,h){const pos=[],uv=[],idx=[];for(let k=0;k<3;k++){const a=k*PI/3,x=Math.cos(a)*w/2,z=Math.sin(a)*w/2,b=pos.length/3;
   pos.push(-x,0,-z, x,0,z, x,h,z, -x,h,-z);uv.push(0,0,1,0,1,1,0,1);idx.push(b,b+1,b+2,b,b+2,b+3)}
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);return g}
+function mato(map){const m=new T.MeshBasicMaterial({map,alphaTest:.3,side:T.DoubleSide});
+ m.onBeforeCompile=sh=>{sh.uniforms.uPerto=perto;sh.vertexShader='uniform vec2 uPerto;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n#ifdef USE_INSTANCING\n transformed.y*=mix(.28,1.,smoothstep(2.6,4.6,distance(instanceMatrix[3].xz,uPerto)));\n#endif')};return m}
 function plantas(arq,h,asp,dx,dz,visivel){const pes=[],r=i=>Math.abs(Math.sin(i*91.7)*4375.5)%1;
  for(let x=-W/2+dx/2;x<W/2;x+=dx)for(let z=-L/2+dz/2;z<L/2;z+=dz)pes.push([x,z]);
- const m=new T.InstancedMesh(cruzes(h*asp,h),new T.MeshBasicMaterial({map:tex(arq),alphaTest:.3,side:T.DoubleSide}),pes.length),o=new T.Object3D();
+ const m=new T.InstancedMesh(cruzes(h*asp,h),mato(tex(arq)),pes.length),o=new T.Object3D();
  S.celulas=Array.from({length:NX*NZ},()=>[]);S.mats=[];S.zero=new T.Matrix4().makeScale(0,0,0);
  pes.forEach(([x,z],i)=>{const solto=arq==='p-mato.webp';o.position.set(x+(r(i)-.5)*(solto?dx*.9:.22),0,z+(r(i+7)-.5)*(solto?dz*.9:.22));o.rotation.y=r(i+3)*PI;o.scale.setScalar(.85+r(i+5)*.3);o.updateMatrix();
   S.mats[i]=o.matrix.clone();m.setMatrixAt(i,visivel?o.matrix:S.zero);const c=cel(x,z);if(c>=0)S.celulas[c].push(i)});
@@ -478,7 +487,9 @@ if(S.op==='rocar'&&S.fase==='campo'&&liga&&(!S.manual||Math.abs(ds)>.001)){const
  cabine.style.display=moldura.style.display=naCabine?'block':'none';
  if(naCabine){Object.assign(cabine.style,{left:A.x+'px',top:A.y+'px',width:A.w+'px',height:A.h+'px'});Object.assign(moldura.style,{left:A.x+'px',top:A.y+'px',width:A.w+'px',height:A.h+'px'});const d=Math.min(A.w*.44,A.h*.55);
   Object.assign(volante.style,{left:(A.w-d)/2+'px',top:A.h-d*.56+'px',width:d+'px',height:d+'px',transform:`rotate(${-S.leme*150}deg)`})}
- if(S.veic.sprite){const v=S.veic,a=new T.Vector3(1,0,0).applyQuaternion(cam.quaternion),g=S.veic.g.rotation.y,frente=Math.sin(g)*a.x+Math.cos(g)*a.z,paraDireita=Math.abs(frente)>.2?frente>0:-a.x>0;v.sprite.material.map=v.foto.tex[paraDireita?0:1];v.sprite.center.x=paraDireita?.45:.55;v.sprite.visible=S.cam!==1}
+ if(S.veic.sprite){const v=S.veic,a=new T.Vector3(1,0,0).applyQuaternion(cam.quaternion),g=S.veic.g.rotation.y,frente=Math.sin(g)*a.x+Math.cos(g)*a.z,paraDireita=Math.abs(frente)>.2?frente>0:-a.x>0;v.sprite.material.map=v.foto.tex[paraDireita?0:1];v.sprite.center.x=paraDireita?.45:.55;
+  /* a sombra vai para baixo das rodas: na foto elas ficam acima da borda de baixo, ou seja, mais longe da câmera */
+  const d=cam.getWorldDirection(new T.Vector3()),k=.22*v.sprite.scale.y/Math.max(.3,-d.y)/(Math.hypot(d.x,d.z)||1),ox=d.x*k,oz=d.z*k;v.sombra.position.x=ox*Math.cos(g)-oz*Math.sin(g);v.sombra.position.z=ox*Math.sin(g)+oz*Math.cos(g);v.sprite.visible=S.cam!==1}
  guias();
  cam.aspect=o.W/o.H;cam.setViewOffset(o.W,o.H,o.W/2-(o.area.x+o.area.w/2),o.H/2-(o.area.y+o.area.h/2),o.W,o.H);cam.updateProjectionMatrix();
 
@@ -515,7 +526,10 @@ if(S.op==='rocar'&&S.fase==='campo'&&liga&&(!S.manual||Math.abs(ds)>.001)){const
   if(id==='cam'||id==='cam2')b.textContent='📷 '+['3ª pessoa','1ª pessoa','De cima','Livre'][S.cam];
   if(id==='imp'){if(S.fase!=='campo')b.style.display='none';b.textContent=(S.baixo?'⬆️ Levantar ':'⬇️ Abaixar ')+(colher?'plataforma':({arar:'arado',plantar:'plantadeira',enfardar:'ancinho',rocar:'lâmina',carregar:'colheita',img:'máquina'})[S.op])}
   if(id==='dirigir'&&S.prog>=1)b.style.display='none'}
- if(S.img?.arq==='m22'&&S.imp){jato(S.imp,performance.now()/1000);if(S.imp.jato)S.imp.jato.visible=S.fase==='campo'&&S.baixo&&!S.chega}
+ {const a=S.img?.arq,v=a==='m22'?S.imp:a==='m10'?S.veic:null;
+  if(v){const liga=S.fase==='campo'&&S.baixo&&!S.chega,alto=a==='m22'?Math.max(2.2,(S.lav?.h||0)*.85):1.4;
+   if(liga)jato(v,performance.now()/1000,BICOS[a],alto);v.jatos?.forEach(s=>s.visible=liga)}
+  if(S.veic)perto.value.set(S.veic.g.position.x,S.veic.g.position.z)}
  for(const b of pad.children)if(/^(p1|p3|ajuda|cam|cam2|gEsq|gDir|sobe|desce|mais|menos)$/.test(b.dataset.c)){if(sem)b.style.display='none';else if(/^(gEsq|gDir|sobe|desce|mais|menos)$/.test(b.dataset.c))b.style.display=''}
  ren.render(cena,cam);return true;
 }
