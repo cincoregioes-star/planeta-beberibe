@@ -302,7 +302,7 @@ const el=document.createElement('section');el.id='faz';
 el.innerHTML=`<canvas></canvas><div class="fbar"><button data-a="sair">← Planeta</button><b>🚜 Safra Beberibe</b><span id="fdin"></span><span id="fdata"></span>
 <button data-a="vel0">⏸</button><button data-a="vel1" class="on">▶</button><button data-a="vel4">⏩</button><button data-a="esconder" title="Esconder ou mostrar as informações da tela">👁<span> Esconder</span></button><button data-a="mouse" title="Câmera no mouse (tecla M)">🖱️<span> Mouse</span></button><button data-a="som">🔊</button><button data-a="cam" class="on" title="Câmera acompanha a máquina">🎥</button>
 <button data-a="concessionaria" title="Loja de máquinas e caminhonetes">🏬<span> Concessionária</span></button>
-<button data-a="estrada" title="Dirigir pela estrada">🛣️<span> Estrada</span></button><button data-a="aerea" title="Vista aérea">🛩️<span> Aérea</span></button><button data-a="sitio" title="Sítio">🏡<span> Sítio</span></button><button data-a="estoque" title="Estoque e feira">🧺<span> Estoque</span></button><button data-a="contratos" title="Prestar serviços aos vizinhos">🤝<span> Serviços</span></button><button data-a="missoes" title="Missões">🏅<span> Missões</span></button><button data-a="mapa" title="Mapa das terras">📍<span> Mapa</span></button><button data-a="calendario" title="Calendário e previsão">📅<span> Calendário</span></button><button data-a="terras" title="Terras">🗺️<span> Terras</span></button><button data-a="frota" title="Máquinas e equipe">🚜<span> Máquinas e equipe</span></button><button data-a="silo" title="Silo e mercado">🌽<span> Silo e mercado</span></button><button data-a="banco" title="Banco">🏦<span> Banco</span></button><button data-a="hist" title="Relatórios">📋<span> Relatórios</span></button><button data-a="ajuda">❓</button></div>
+<button data-a="estrada" title="Dirigir pela estrada">🛣️<span> Estrada</span></button><button data-a="aerea" title="Vista aérea">🛩️<span> Aérea</span></button><button data-a="sitio" title="Sítio">🏡<span> Sítio</span></button><button data-a="animais" title="Construir criadouros e comprar animais">🐄<span> Animais</span></button><button data-a="estoque" title="Estoque e feira">🧺<span> Estoque</span></button><button data-a="contratos" title="Prestar serviços aos vizinhos">🤝<span> Serviços</span></button><button data-a="missoes" title="Missões">🏅<span> Missões</span></button><button data-a="mapa" title="Mapa das terras">📍<span> Mapa</span></button><button data-a="calendario" title="Calendário e previsão">📅<span> Calendário</span></button><button data-a="terras" title="Terras">🗺️<span> Terras</span></button><button data-a="frota" title="Máquinas e equipe">🚜<span> Máquinas e equipe</span></button><button data-a="silo" title="Silo e mercado">🌽<span> Silo e mercado</span></button><button data-a="banco" title="Banco">🏦<span> Banco</span></button><button data-a="hist" title="Relatórios">📋<span> Relatórios</span></button><button data-a="ajuda">❓</button></div>
 <div id="ftoast"></div><div class="fpan"></div><div class="fmod"><div class="fcx"></div></div>`;
 document.body.append(el);
 /* os atalhos saem da barra do topo para um menu embaixo, com ícone e nome */
@@ -311,6 +311,7 @@ document.body.append(el);
   if(/^(sair|vel\d|esconder|mouse|som|cam)$/.test(b.dataset.a))continue;
   const icone=b.firstChild.textContent.trim(),nome=b.dataset.a==='frota'?'Máquinas':b.querySelector('span')?.textContent.trim()||'Ajuda';
   b.innerHTML=`<i>${icone}</i>${nome}`;menu.append(b)}
+ {const b=document.createElement('button');b.type='button';b.innerHTML='<i>🤖</i>Dúvidas';b.onclick=e=>{e.stopPropagation();window.Duvidas?.abrir()};menu.prepend(b)}
  el.append(menu)}
 const cv=el.querySelector('canvas'),g=cv.getContext('2d'),pan=el.querySelector('.fpan'),mod=el.querySelector('.fmod'),cx=el.querySelector('.fcx');
 let camera=true,foco=null,cena='lote',atualL=null,dist='sede',vel=1,acum=0,antes=0,aberto=false,sujo=true,zoom=1,pan2={x:0,y:0};
@@ -450,7 +451,8 @@ function painel(){if(cena==='demo'&&demo.contrato){const h=`<b>Contrato de ${dem
  else{h+='<div class="ops">';if(!s.analise)h+=`<button data-a="analise">Análise de solo<small>${R(180)}</small></button>`;
   h+=`<button data-a="garagem">🚜 Ir à garagem<small>escolher trator e implemento</small></button><button data-a="vterra">Vender terra<small>${R(l.preco*.8)}</small></button></div>`}
  por(h)}
-function abrirMod(h){cx.innerHTML=h+'<p><button data-a="fechar">Fechar</button></p>';mod.style.display='grid'}
+function telaAnimais(){const y=cx.scrollTop;abrirMod('<h3>🐄 Animais e criadouros</h3><small>Construa o local e depois compre os animais. Saldo: '+R(S.din)+'</small><div class="fabas">'+D.map(x=>`<button data-s="faz:${x.id}" class="${x.id===dist?'on':''}">${x.nome}</button>`).join('')+'</div><div class="fanimais">'+Sitio.CRIACAO.map(k=>'<div>'+Sitio.cartao(k)+'</div>').join('')+'</div>');cx.dataset.tela='animais';cx.scrollTop=y}
+function abrirMod(h){delete cx.dataset.tela;cx.innerHTML=h+'<p><button data-a="fechar">Fechar</button></p>';mod.style.display='grid'}
 const lin=(img,t,sub,btns)=>`<div class="flin${img?'':' sem'}">${img?`<img src="faz/${img}.webp" alt="">`:''}<div>${t}<small>${sub}</small></div><div>${btns}</div></div>`;
 const telas={
  terras(){abrirMod(`<h3>Terras à venda</h3><div>${D.map(d=>`<button data-a="dist:${d.id}">${d.id===dist?'● ':''}${d.nome}</button>`).join(' ')}</div>`+LOTES.filter(l=>l.d===dist).map(l=>lin(null,`<b>${l.n}</b> (${l.ha<=6?'pequena':l.ha<=30?'média':'grande'}, ${l.ha} ha)`,`Solo ${SOLOS[l.solo].n} · água: ${l.agua}${l.pedra?' · com pedras':''} · ${S.lotes[l.id]?'é sua':R(l.preco)}`,`<button data-a="ver:${l.id}">Ver</button>`)).join(''))},
@@ -557,7 +559,7 @@ addEventListener('mousecam',e=>el.querySelector('[data-a="mouse"]').classList.to
 el.addEventListener('input',e=>{const k=e.target.dataset.vol;if(!k)return;VOL[k]=e.target.value/100;e.target.nextElementSibling.textContent=e.target.value+'%';
  try{localStorage.setItem('safra-volumes',JSON.stringify(VOL))}catch(x){}somMotor();tocarSom()});
 el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
- if(b.dataset.s){const r=Sitio.acao(b.dataset.s);salvar();if(mod.style.display!=='grid')painel();else painel();hud();sujo=true;return r}
+ if(b.dataset.s){const r=Sitio.acao(b.dataset.s);salvar();painel();if(mod.style.display==='grid'&&cx.dataset.tela==='animais')telaAnimais();hud();sujo=true;return r}
  if(b.dataset.op){iniciar(atualL,b.dataset.op);const j=S.jobs.find(j=>j.l===atualL&&j.op===b.dataset.op);
   if(j){if(tipo3(j))j.dirigir=true;else toast(j.maq?'Essa máquina ainda não tem modelo 3D: o ajudante está fazendo o serviço.':'Serviço manual: a equipe está trabalhando no lote.')}return painel(),hud()}
  const[a,p]=(b.dataset.a||'').split(':'),l=atualL&&lote(atualL);if(b.closest('.fbar'))cx.scrollTop=0;
@@ -576,7 +578,7 @@ el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  else if(a==='sitio'){cena=cena==='sitio'?'aerea':'sitio';pan2={x:0,y:0};zoom=1;mod.style.display='none'}
  else if(a==='seguro'){S.seguro=!S.seguro;telas.banco()}
  else if(a==='aceitar'){const c=ofertas().find(x=>x.id===p);if(c&&gasta(c.gasto)){S.contr.lista=S.contr.lista.filter(x=>x!==c);const sv=servico(c);if(sv.minha)S.frota[sv.minha]=Math.max(6,S.frota[sv.minha]-Math.min(8,c.ha*.2));demo={...c,paga:sv.recebe,contrato:true,tam:tamanho(c.ha),chave:'c'+c.id,prog:.02};if(IMG3[c.maq]){demo.serv=nomeServico(c);cenaImg(demo,c.maq,'Contrato · '+demo.serv)}cena='demo';pan2={x:0,y:0};zoom=1;mod.style.display='none'}}
- else if(a==='estoque')Sitio.estoque();else if(a==='missoes')Sitio.missoes();
+ else if(a==='animais')telaAnimais();else if(a==='estoque')Sitio.estoque();else if(a==='missoes')Sitio.missoes();
  else if(telas[a])telas[a]();
  else if(a==='dist'){dist=p;telas.terras()}
  else if(a==='cat'){lojaCat=p;lojaSel=null;loja()}

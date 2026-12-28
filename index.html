@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Planeta Beberibe</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#070b1a">
+<link rel="apple-touch-icon" href="icone-192.png">
 <meta name="claude:search" content="Jogo de exploração em que Beberibe, no Ceará, vira um planeta 3D e seus distritos são como países. Gire o planeta, toque num distrito para ver a vista aérea e abra os pontos turísticos e importantes.">
 <style>
 :root{--bg:#070b1a;--card:#111a33;--ink:#f3f6ff;--mute:#aab6d6;--gold:#ffc857}
@@ -32,6 +35,7 @@ header h1{font-size:19px;margin-right:auto;text-shadow:0 2px 6px #000}
 <div id="rotulos"></div>
 <header>
   <h1>🌎 Planeta Beberibe</h1>
+  <button id="bApp">⬇️ Baixar app</button>
   <button id="bSom" title="Som">🔊</button>
   <button id="bArte">🖼️ Imagens</button>
   <button id="bFontes">ℹ️</button>
@@ -327,10 +331,12 @@ $('bFaz').onclick=()=>Fazenda.abrir(DISTRITOS[atual].id);
 <script src="som.js"></script>
 <script src="mouse.js"></script>
 <script src="loja.js"></script>
+<script src="floresta.js"></script>
 <script src="campo3d.js"></script>
 <script src="estrada.js"></script>
 <script src="pasto.js"></script>
 <script src="fazenda.js"></script>
 <script src="guia.js"></script>
+<script src="ajuda.js"></script>
 </body>
 </html>

@@ -64,3 +64,19 @@ body:not(.editar) :is(#bArte,#bArte2,#bAjustar){display:none!important}
   #faz .fpan{max-height:32%;left:8px;width:auto}
   #faz .fguia{top:100px;bottom:auto}
 }
+
+/* animais, dúvidas e app */
+.fanimais{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin-top:10px}.fanimais>div{background:#ffffff0d;border:1px solid var(--borda);border-radius:16px;padding:12px}
+.fanimais .ops{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.fanimais button small{display:block}
+#bDuvidas{position:fixed;right:12px;bottom:calc(128px + env(safe-area-inset-bottom));z-index:4;background:linear-gradient(#ffd574,#f2ae2e);color:#241800;border:0;padding:11px 16px}
+body:has(#faz[style*="block"]) #bDuvidas,body:has(.janela[style*="grid"]) #bDuvidas{display:none}
+#duvidas{position:fixed;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:20;width:min(380px,calc(100% - 20px));height:min(520px,calc(100% - 20px));display:flex;flex-direction:column;background:linear-gradient(#17224a,#0e1735);border:1px solid var(--borda);border-radius:20px;box-shadow:0 20px 60px #000c;overflow:hidden}
+#duvidas[hidden],#bApp[hidden]{display:none}
+#duvidas header{position:static;padding:10px 12px!important;background:#ffffff0d;pointer-events:auto;justify-content:space-between}
+#duvidas .falas{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px}
+#duvidas p{background:#22325f;border-radius:14px;padding:8px 12px;max-width:90%}#duvidas p.eu{align-self:flex-end;background:#f2ae2e;color:#241800}
+#duvidas .chips{display:flex;gap:6px;overflow-x:auto;padding:8px 12px;flex:none}#duvidas .chips button{flex:none;font-size:12px;padding:6px 10px}
+#duvidas form{display:flex;gap:8px;padding:10px 12px}#duvidas input{flex:1;min-width:0;font:inherit;font-size:16px;color:#fff;background:#0b1228;border:1px solid #4a5f9a;border-radius:999px;padding:8px 14px}
+@media(max-width:700px){header #bSom,header #bFontes,header #bApp{padding:8px 10px}}
+
+@media(max-width:700px){header #bApp,header #bSom,header #bFontes{padding:6px 9px;font-size:13px}header h1{font-size:16px!important}}
