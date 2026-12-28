@@ -35,13 +35,13 @@ const MAQ={
  toreiro:{m:27,n:'Caminhão toreiro',preco:420000,alug:260,trator:0,vel:12,L:14}};
 /* dias até colher, t/ha, R$/t, pH ideal, água ideal, semente R$/ha */
 const CULT={
- milho:{n:'Milho',dias:120,t:6,preco:1100,ph:6,agua:55,sem:900,col:['colM','colG'],plant:'plant',img:['p-milho1','p-milho2'],silo:1,praga:['Lagarta-do-cartucho','inseticida']},
- feijao:{n:'Feijão-de-corda',dias:80,t:1.3,preco:5200,ph:5.8,agua:45,sem:450,col:['colM','colG'],plant:'plant',img:['p-feijao1','p-feijao2'],silo:1,praga:['Pulgão','inseticida']},
- arroz:{n:'Arroz irrigado',dias:130,t:6.5,preco:1500,ph:5.8,agua:80,sem:700,col:['colA'],plant:'plant',img:['p-arroz1','p-arroz2'],silo:1,praga:['Brusone (fungo)','fungicida']},
+ milho:{n:'Milho',dias:120,t:6,preco:1500,ph:6,agua:55,sem:900,col:['colM','colG'],plant:'plant',img:['p-milho1','p-milho2'],silo:1,praga:['Lagarta-do-cartucho','inseticida']},
+ feijao:{n:'Feijão-de-corda',dias:80,t:1.3,preco:6500,ph:5.8,agua:45,sem:450,col:['colM','colG'],plant:'plant',img:['p-feijao1','p-feijao2'],silo:1,praga:['Pulgão','inseticida']},
+ arroz:{n:'Arroz irrigado',dias:130,t:6.5,preco:1800,ph:5.8,agua:80,sem:700,col:['colA'],plant:'plant',img:['p-arroz1','p-arroz2'],silo:1,praga:['Brusone (fungo)','fungicida']},
  mandioca:{n:'Mandioca',dias:300,t:18,preco:620,ph:5.5,agua:35,sem:1100,col:['colMd'],plant:'plantMd',img:['p-mandioca1','p-mandioca2'],praga:['Ácaro-verde','inseticida']},
  melancia:{n:'Melancia',dias:75,t:28,preco:850,ph:6.2,agua:60,sem:2600,col:['carreta'],plant:'plant',img:['p-melancia1','p-melancia2'],praga:['Oídio (fungo)','fungicida']},
- cana:{n:'Cana-de-açúcar',dias:360,t:70,preco:180,ph:5.8,agua:60,sem:3800,col:['colC'],plant:'plant',img:['p-cana1','p-cana2'],soca:1,praga:['Broca-da-cana','inseticida']},
- caju:{n:'Caju (cajueiro-anão)',dias:420,t:1.6,preco:4800,ph:5.3,agua:30,sem:2200,col:['carreta'],plant:'plant',img:['p-caju','p-caju'],perene:1,praga:['Antracnose (fungo)','fungicida']},
+ cana:{n:'Cana-de-açúcar',dias:360,t:70,preco:260,ph:5.8,agua:60,sem:3800,col:['colC'],plant:'plant',img:['p-cana1','p-cana2'],soca:1,praga:['Broca-da-cana','inseticida']},
+ caju:{n:'Caju (cajueiro-anão)',dias:420,t:1.6,preco:7500,ph:5.3,agua:30,sem:2200,col:['carreta'],plant:'plant',img:['p-caju','p-caju'],perene:1,praga:['Antracnose (fungo)','fungicida']},
  coco:{n:'Coqueiro-anão',dias:720,t:14,preco:900,ph:5.8,agua:55,sem:3500,col:['carreta'],plant:'plant',img:['p-coco','p-coco'],perene:1,praga:['Broca-do-olho','inseticida']},
  eucalipto:{n:'Eucalipto',dias:900,t:150,preco:170,ph:5.5,agua:40,sem:4200,col:['colF'],plant:null,img:['p-eucalipto1','p-eucalipto2'],toras:1,praga:['Formiga-cortadeira','inseticida']}};
 /* [nome,ha,solo,água,fator de preço] */
@@ -74,7 +74,7 @@ const PLAT_DE={milho:'milho',feijao:'graos',arroz:'arroz'};
 const ESTEIRA=90000;
 /* quem já tinha colheitadeira de uma versão anterior recebe as plataformas que ela usava */
 const completar=()=>{S.patio??=0;if(!S.plat){S.plat={};if(S.frota.colM!==undefined||S.frota.colG!==undefined)S.plat.graos=S.plat.milho=true;if(S.frota.colA!==undefined)S.plat.arroz=true}
- S.esteira??={};S.prev??=[];S.seguro??=false;S.hprec??={};S.contr??=null};
+ S.esteira??={};S.prev??=[];S.seguro??=false;S.hprec??={};if(S.tabela!==2){for(const k of['milho','feijao','arroz','cana','caju'])if(S.precos?.[k])S.precos[k]=Math.max(S.precos[k],CULT[k].preco);S.tabela=2}S.contr??=null};
 completar();
 const sorteio=dia=>{const c=Math.random()<CHUVA[Math.floor(dia/30)%12];return c?(Math.random()<.08?2:1):0};
 const prever=()=>{while(S.prev.length<6)S.prev.push(sorteio(S.dia+1+S.prev.length))};
@@ -182,7 +182,7 @@ function colher(l,s,k){const c=CULT[k],f=fatores(s,c);let q=c.t*l.ha;for(const v
  const sem=Object.values(f).reduce((a,b)=>a*b,1);
  if(S.seguro&&sem<.6){const v=Math.round((.7-sem)*c.t*l.ha*S.precos[k]);S.din+=v;aviso(`Seguro da safra pagou ${R(v)} por perda em ${l.n}.`)}
  s.ant=k;s.semCalc=(s.semCalc||0)+1;s.foraEpoca=false;if(s.semCalc===3)aviso(`${l.n}: já são 3 colheitas sem calagem. Aplique calcário para não perder safra.`);s.rolado=false;s.triturado=false;s.coberto=false;s.adubos=0;s.semArar=false;
- S.hist.unshift({lote:l.n,c:c.n,q,custo:Math.round(s.custo),f,quando:`${MESES[data().m]}/${data().a}`});S.hist.length=Math.min(S.hist.length,20);
+ S.hist.unshift({lote:l.n,c:c.n,q,custo:Math.round(s.custo),venda:Math.round(receita),f,quando:`${MESES[data().m]}/${data().a}`});S.hist.length=Math.min(S.hist.length,20);
  aviso(`${l.n}: colheita de ${q} t de ${c.n}, ${txt}.`);
  s.N=lim(s.N-28);s.P=lim(s.P-20);s.K=lim(s.K-24);s.ph=+Math.max(4.3,s.ph-.15).toFixed(1);s.gesso=false;s.custo=0;s.soma=0;s.dias=0;s.maduro=0;s.praga=null;
  if(c.perene){s.prog=Math.max(0,1-360/c.dias)}else if(c.soca&&(s.cortes=(s.cortes||0)+1)<4){s.prog=0}else{s.cult=null;s.cortes=0;s.solo='palhada';s.mato=20;if(['milho','mandioca','cana'].includes(k)){s.precisaArar=true;aviso(`${l.n}: depois de ${c.n}, o lote precisa ser arado (ou subsolado) antes do próximo plantio.`)}}
@@ -510,7 +510,7 @@ function loja(){const abas='<div class="fabas">'+Object.entries(CATS).map(([k,c]
  if(k==='colG'||k==='colM'||k==='colA'){h+='<h4>Plataformas de corte (compradas à parte)</h4>'+Object.entries(PLAT).filter(([p])=>(k==='colA')===(p==='arroz')).map(([p,x])=>lin(null,x.n,R(x.preco),S.plat[p]?'✔ sua':`<button data-a="plat:${p}">Comprar</button>`)).join('')}
  h+='<div class="fgrade">'+ids.map(i=>{const x=trat?TRATORES[i]:MAQ[i];return`<button data-a="sel:${i}" class="${i===k?'on':''}"><img src="faz/m${x.m}.webp" alt=""><small>${x.n}</small></button>`}).join('')+'</div>';
  abrirMod(h)}
-const htmlRel=r=>`<div class="flin sem"><div><b>${r.c}</b> em ${r.lote} (${r.quando}): ${r.q} t<small>Custo ${R(r.custo)} · ${Object.entries(r.f).map(([k,v])=>`${k} ${Math.round(v*100)}%`).join(' · ')}</small></div><span></span></div>`;
+const htmlRel=r=>`<div class="flin sem"><div><b>${r.c}</b> em ${r.lote} (${r.quando}): ${r.q} t<small>${r.venda?`Vendido por ${R(r.venda)} · `:''}Custo ${R(r.custo)}${r.venda?` · ${r.venda>=r.custo?'lucro':'prejuízo'} de ${R(Math.abs(r.venda-r.custo))}`:''} · ${Object.entries(r.f).map(([k,v])=>`${k} ${Math.round(v*100)}%`).join(' · ')}</small></div><span></span></div>`;
 function relatorio(r){abrirMod('<h3>Colheita concluída</h3>'+htmlRel(r)+'<small>Cada porcentagem abaixo de 100% mostra o que tirou produção.</small>')}
 function hud(){const{m,d,a}=data();el.querySelector('#fdin').textContent=R(S.din);el.querySelector('#fdata').textContent=`${d}/${MESES[m]}/${a} ${['☀️','🌧️','⛈️'][S.chove||0]}`}
 /* loja da concessionária: o que se compra aqui sai rodando do pátio */

@@ -138,13 +138,16 @@ function nova(o){
 }
 const padrao=(n)=>{const i=img(n);if(!i.complete||!i.naturalWidth)return null;const q=document.createElement('canvas');q.width=q.height=8*PPM;q.getContext('2d').drawImage(i,0,0,8*PPM,8*PPM);return S.k.createPattern(q,'repeat')};
 function montar(){const cfg=S.cfg,colher=S.op==='colher';
- const rocar=S.op==='rocar',fa=fotoDe(S.op,S.img),m3=S.op==='img'?MAQ3D[S.img.arq]||'ARADO':null,nomes=fa?[]:S.op==='img'?(sozinha(m3)?[m3]:['TRATOR',m3]):S.op==='ver'?['TRATOR']:colher?['COLHEITADEIRA','TRATOR','CARRETA']:rocar?['ROCADEIRA']:['TRATOR',cfg.imp];nomes.filter(n=>ARQ[n]).forEach(pedir);
- const florestal=m3==='FLORESTAL',de=padrao(cfg.de),para=padrao(cfg.para);S.floresta=null;if(fa?!foto(fa):!nomes.every(n=>modelos[n]))return false;if(!de||!para)return false;
+ const rocar=S.op==='rocar',fa=fotoDe(S.op,S.img),m3=S.op==='img'?MAQ3D[S.img.arq]||'ARADO':null,nomes=fa?(fa==='m14'?['TRATOR','CARRETA']:[]):S.op==='img'?(sozinha(m3)?[m3]:['TRATOR',m3]):S.op==='ver'?['TRATOR']:colher?['COLHEITADEIRA','TRATOR','CARRETA']:rocar?['ROCADEIRA']:['TRATOR',cfg.imp];nomes.filter(n=>ARQ[n]).forEach(pedir);
+ const florestal=m3==='FLORESTAL',de=padrao(cfg.de),para=padrao(cfg.para);S.floresta=null;if(fa&&!foto(fa)||!nomes.every(n=>modelos[n]))return false;if(!de||!para)return false;
  S.para=para;S.k.fillStyle=de;S.k.fillRect(0,0,S.k.canvas.width,S.k.canvas.height);
  cena.children.filter(o=>o.userData.veiculo).forEach(o=>cena.remove(o));
  const marca=v=>{v.g.userData.veiculo=true;return v};
  if(S.op==='img'){S.proprio=fa?'FOTO':sozinha(m3)?m3:null;
   if(S.proprio)S.veic=marca(fa?maqFoto(fa):m3==='COLHEITADEIRA'?colheitadeira():autonoma(m3));else{S.veic=marca(trator());S.imp=marca(reboque(m3))}
+  if(fa==='m14'){S.acomp=marca(trator());S.acReb=marca(reboque('CARRETA'));S.acPosto=false;
+   /* a carga é de cana picada, não de grão */
+   S.acReb.carga.traverse(o=>{if(o.material){o.material=o.material.clone();o.material.map=null;o.material.color.set('#3a4616');o.material.needsUpdate=true}});S.acReb.carga.scale.set(1.1,1.06,1)}
   const v=S.lav;if(florestal){S.floresta=Floresta.criar(grupo,S.c,L,K,tex);S.celulas=null}else if(S.img.broto)broto();else if(v){plantas(v.img+'.webp',v.h,v.a,v.d*Math.sqrt(K),v.d*Math.sqrt(K),true);if(!S.img.corta)S.celulas=null}else S.celulas=null}
  else if(S.op==='ver'){S.veic=marca(trator());S.veic.g.position.set(W/2-4,0,L/2+4.5);S.veic.g.rotation.y=-PI/2;S.cam=2;S.celulas=null;
   const v=S.lav,f=S.mato;if(f)plantas('p-mato.webp',[0,.45,.8,1.3][f],MATO,[0,3.4,2.5,1.9][f]*Math.sqrt(K),[0,3.1,2.3,1.7][f]*Math.sqrt(K),true);
@@ -345,6 +348,13 @@ function carreta(o,dt,c){const g=S.veic.g,t=S.apoio.g,fx=Math.sin(g.rotation.y),
  if(!volta&&dx*Math.sin(t.rotation.y)+dz*Math.cos(t.rotation.y)<-1&&Math.hypot(t.position.x-x,t.position.z-z)<16)return;
  if(Math.hypot(dx,dz)>.6)andarAte(S.apoio,a[0],a[1],dt,volta?18:10,volta?g.rotation.y:undefined)}
 
+/* transbordo da cana: trator e carreta seguem ao lado, pelo lado já colhido, e a carga vai subindo */
+function acompanhar(dt,ds){const g=S.veic.g,h=g.rotation.y,t=S.acomp.g,fx=Math.sin(h),fz=Math.cos(h),
+ x=S.chega?g.position.x-fx*13:g.position.x+5.5-fx*8,z=S.chega?g.position.z-fz*13:g.position.z-fz*8;
+ if(!S.acPosto||Math.hypot(x-t.position.x,z-t.position.z)>25){t.position.set(x,0,z);S.acReb.eixo=null;S.acPosto=true}
+ else{const f=Math.min(1,dt*3);t.position.x+=(x-t.position.x)*f;t.position.z+=(z-t.position.z)*f}
+ t.rotation.y=h;girar(S.acomp,ds,0);const e=engate(S.acomp);puxar(S.acReb,e[0],e[1],h);girar(S.acReb,ds,0);
+ const c=S.chega?0:(S.prog*6)%1;S.acReb.carga.visible=true;S.acReb.carga.position.y=2.12+c*.18}
 function puxarCarreta(t,ds){const h=engate(t);puxar(S.reb,h[0],h[1],t.g.rotation.y);girar(S.reb,ds,0);
  S.reb.carga.visible=S.carga>.02;S.reb.carga.position.y=1.05+Math.min(1,S.carga)*.75}
 
@@ -472,7 +482,9 @@ if(S.op==='rocar'&&S.fase==='campo'&&liga&&(!S.manual||Math.abs(ds)>.001)){const
   const px=x+Math.sin(rumo)*f,pz=z+Math.cos(rumo)*f,a=rumo+S.yaw;cam.position.set(px,h,pz);cam.lookAt(px+Math.sin(a)*10,h-(cb?4:1.9)+S.incl*7,pz+Math.cos(a)*10);cam.fov=lim(62/zoom,25,85)}
  else if(modo===0&&S.veic.sprite&&ativo===S.veic&&!S.manual){/* a colhedora é uma foto de três quartos: a câmera acompanha pela frente e de lado, para ela andar para onde aponta */
   const s=S.chega||Math.cos(rumo)>0?-1:1,alvo=rumo-s*(S.veic.info.costas?PI-.96:.96);S.ang=S.ang===null?alvo:S.ang+dif(alvo,S.ang)*Math.min(1,o.dt*2.5);
-  orbita(x,1.6,z,S.ang+S.yaw,16*longe*(o.W<=700?1.35:1),.34+S.incl)}
+  /* com a carreta, o quadro pega a colhedora e o transbordo */
+  const a=S.acomp&&!S.chega?S.acomp.g.position:null;
+  orbita(a?x+(a.x-x)*.22:x,1.6,a?z+(a.z-z)*.22:z,S.ang+S.yaw,(a?22:16)*longe*(o.W<=700?1.35:1),.34+S.incl)}
  else if(modo===0){const reboca=!!S.imp&&ativo===S.veic,frente=reboca?-1.5:3.5,alvo=rumo+PI+(reboca?.4:0);S.ang=S.ang===null?alvo:S.ang+dif(alvo,S.ang)*Math.min(1,o.dt*(S.manual?3.5:2.2));
   orbita(x+Math.sin(rumo)*frente,1.2,z+Math.cos(rumo)*frente,S.ang+S.yaw,(reboca?18:15)*longe*(o.W<=700?(ativo.molinete?1.6:1.25):1),(o.W<=700?.42:reboca?.4:.32)+S.incl)}
  else if(modo===2)orbita(0,0,0,PI+.5+S.yaw,(S.op==='ver'?70:88)*K*longe,.64+S.incl);
@@ -529,6 +541,7 @@ if(S.op==='rocar'&&S.fase==='campo'&&liga&&(!S.manual||Math.abs(ds)>.001)){const
  {const a=S.img?.arq,v=a==='m22'?S.imp:a==='m10'?S.veic:null;
   if(v){const liga=S.fase==='campo'&&S.baixo&&!S.chega,alto=a==='m22'?Math.max(2.2,(S.lav?.h||0)*.85):1.4;
    if(liga)jato(v,performance.now()/1000,BICOS[a],alto);v.jatos?.forEach(s=>s.visible=liga)}
+  if(S.acomp)acompanhar(dt,ds);
   if(S.veic)perto.value.set(S.veic.g.position.x,S.veic.g.position.z)}
  for(const b of pad.children)if(/^(p1|p3|ajuda|cam|cam2|gEsq|gDir|sobe|desce|mais|menos)$/.test(b.dataset.c)){if(sem)b.style.display='none';else if(/^(gEsq|gDir|sobe|desce|mais|menos)$/.test(b.dataset.c))b.style.display=''}
  ren.render(cena,cam);return true;
