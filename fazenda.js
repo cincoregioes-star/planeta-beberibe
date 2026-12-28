@@ -649,7 +649,8 @@ function somMotor(){let tipo=null,forca=.5,re=false,impl=false,outro=null;
 function quadro(t){if(!aberto)return;requestAnimationFrame(quadro);const dt=Math.min(.2,(t-antes)/1000||0);antes=t;
  if(typeof Estrada!=="undefined"&&Estrada.ativa())return; /* na estrada o tempo da fazenda fica parado */
 
- if(mod.style.display!=='grid'&&vel){const h=colh3d();acum+=dt*vel/(h?.job?Math.max(3,T3[h.op]*h.tam*1.3/h.job.dur):S.jobs.some(j=>j.l===atualL)?3:2);if(acum>=1){acum-=1;passarDia();if(!tocando)painel();hud()}
+ /* calendário: 1 dia a cada 10 s (com serviço no lote, no ritmo dele); o ⏩ corre 8 vezes; o treino não gasta tempo */
+ if(mod.style.display!=='grid'&&vel&&!(cena==='demo'&&!demo?.contrato)){const h=colh3d(),servico=!!h?.job||S.jobs.some(j=>j.l===atualL);acum+=dt*(vel===4&&!servico?8:vel)/(h?.job?Math.max(3,T3[h.op]*h.tam*1.3/h.job.dur):servico?3:10);if(acum>=1){acum-=1;passarDia();if(!tocando)painel();hud()}
   if(S.jobs.length)sujo=true}
  if(cena==='sitio')sujo=true;
  somMotor();

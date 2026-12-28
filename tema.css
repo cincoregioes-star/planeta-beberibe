@@ -47,7 +47,7 @@ body:not(.editar) :is(#bArte,#bArte2,#bAjustar){display:none!important}
 #fdin{color:#8af0ac}
 #faz .fbar button,#faz .fpan button,#faz .fmod button{border-radius:12px;border-color:var(--borda);background:#22325f}
 #faz button.on{background:linear-gradient(#ffd574,#f2ae2e)!important;color:#241800!important}
-#fmenu{position:absolute;left:0;right:0;bottom:0;height:var(--doca);z-index:2;display:flex;gap:5px;justify-content:safe center;align-items:center;overflow-x:auto;padding:6px 8px;background:#0a1129;border-top:1px solid var(--borda)}
+#fmenu{position:absolute;left:0;right:0;bottom:0;height:var(--doca);z-index:3;display:flex;gap:5px;justify-content:safe center;align-items:center;overflow-x:auto;padding:6px 8px;background:#0a1129;border-top:1px solid var(--borda)}
 #fmenu button{flex:none;min-width:70px;height:62px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font:600 11px/1.15 inherit;font-family:inherit;color:#fff;background:#18244a;border:1px solid var(--borda);border-radius:14px;padding:4px 8px;cursor:pointer}
 #fmenu button i{font-style:normal;font-size:22px;line-height:1}
 #faz.fdir #fmenu,#faz.fsem #fmenu{display:none}
