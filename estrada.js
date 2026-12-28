@@ -333,7 +333,7 @@ function interface_(){
  mini=add('canvas','right:8px;top:118px;width:128px;height:128px;border-radius:10px;border:1px solid #6b7fc0','dados2');mini.width=mini.height=256;
  const barra=add('div','left:8px;right:8px;top:8px;display:flex;gap:6px;flex-wrap:wrap');
  const bt=(pai,id,txt,cls,css)=>{const b=document.createElement('button');b.type='button';b.dataset.e=id;b.textContent=txt;if(cls)b.className=cls;if(css)b.style.cssText=css;pai.append(b);botoes[id]=b;return b};
- bt(barra,'sair','← Fazenda');bt(barra,'destinos','📍 Destinos');bt(barra,'veiculos','🚜 Veículo');bt(barra,'cam','📷 3ª pessoa');bt(barra,'mouse','🖱️ Mouse');bt(barra,'buzina','📯 Buzina');
+ bt(barra,'sair','← Voltar para a fazenda');bt(barra,'destinos','📍 Destinos');bt(barra,'veiculos','🚜 Veículo');bt(barra,'cam','📷 3ª pessoa');bt(barra,'mouse','🖱️ Mouse');bt(barra,'buzina','📯 Buzina');
  bt(el,'auto','🕹️ Eu dirijo','a','left:50%;transform:translateX(-50%);bottom:12px;background:#2f7d3a');
  bt(el,'esq','◀','a pad','left:8px;bottom:12px');bt(el,'dir','▶','a pad','left:74px;bottom:12px');bt(el,'acel','▲','a pad','right:8px;bottom:78px');bt(el,'re','▼','a pad','right:8px;bottom:12px');
  painel=add('div','left:8px;top:54px;width:min(340px,calc(100% - 16px));max-height:calc(100% - 140px);overflow:auto;display:none;z-index:4','cx');
@@ -351,7 +351,7 @@ function mostrarCartao(h,preso){cartao.innerHTML=h+(preso?' <button data-e="fech
 const todos=()=>[...vendas.map(v=>({...v,id:'v:'+v.pv})),{id:'c:patio',nome:'Concessionária Beberibe',...patio},...op.lotes().map(l=>({id:'l:'+l.id,nome:l.n,lote:l,...fazendas[l.d]})),...DISTRITOS.map(d=>({id:'f:'+d.id,nome:'Fazenda de '+d.nome,...fazendas[d.id]})),...pontos.map(p=>({...p,id:'p:'+p.id}))];
 function acao(c,p){
  if(c==='sair'){MouseCam.ligar(false);return fechar()}
- if(c==='vender'){const[pv,k]=p.split(':');op.entregar(pv,eu.tipo,k);return cartaoVenda(vendas.find(v=>v.pv===pv))}
+ if(c==='vender'){const[pv,k]=p.split(':');const ok=op.entregar(pv,eu.tipo,k);cartaoVenda(vendas.find(v=>v.pv===pv));if(ok)cartao.insertAdjacentHTML('afterbegin','<p>✅ Entrega feita.</p><button data-e="sair">← Voltar para a fazenda</button>');return}
  if(c==='fechar'&&naVenda){vendaDispensada=naVenda;naVenda=null}
  if(c==='loja'){MouseCam.ligar(false);painelFechar();for(const k in tecla)tecla[k]=0;vel=0;auto=false;rota=null;destino=null;farol.visible=false;Som.parar_tudo();return op.loja()}
  if(c==='buzina')return Som.toca(/^(trator|colhe|roca|caminhao|van)/.test(eu.tipo)?'buzina-grave':'buzina');
