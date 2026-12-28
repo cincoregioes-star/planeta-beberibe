@@ -97,3 +97,4 @@ body:has(#faz[style*="block"]) #bDuvidas,body:has(.janela[style*="grid"]) #bDuvi
 /* durante o serviço em 3D o guia sai da frente e o aviso não cobre o botão Eu dirijo */
 #faz.f3d .fguia{display:none!important}
 #faz.f3d #ftoast{bottom:calc(var(--doca) + 84px)}
+@media(min-width:701px){#faz.faer .fguia{top:64px;bottom:auto}}

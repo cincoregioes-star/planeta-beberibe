@@ -200,7 +200,7 @@ function ofertas(){const mes=Math.floor(S.dia/30);if(S.contr?.mes===mes&&S.contr
 function servico(c){const o=c.op==='colher'?opColher(c.cultura):c.op==='plantar'?opPlantar(c.cultura):{maq:c.maq},minha=maqPropria(o),
  aluguel=Math.round(Math.min(MAQ[c.maq].alug*c.ha,c.paga*.4)/10)*10;return{minha,aluguel,recebe:minha?c.paga:c.paga-aluguel}}
 const nomeServico=c=>c.serv||(c.op==='grade'?'Gradear':c.op==='calc'?'Espalhar calcário':c.op==='pulv'?'Pulverizar':c.op==='rolar'?'Passar o rolo':c.op==='triturar'?'Triturar a palha':c.op==='capinar'?'Capinar':c.op==='arar'?'Arar':c.op==='rocar'?'Roçar o mato':c.op==='enfardar'?'Recolher a palha':c.op==='plantar'?'Plantar '+CULT[c.cultura].n:'Colher '+CULT[c.cultura].n);
-function pagarContrato(h){S.din+=h.paga;aviso(`Contrato entregue a ${h.quem}: recebeu ${R(h.paga)}.`);salvar();demo=null;cena='aerea';painel();hud();sujo=true;feito('Serviço entregue',`${h.quem} pagou ${R(h.paga)}.`,'<button data-a="contratos">Ver outros serviços</button>')}
+function pagarContrato(h){S.din+=h.paga;aviso(`Contrato entregue a ${h.quem}: recebeu ${R(h.paga)}.`);salvar();demo=null;cena='aerea';zoom=1;pan2={x:0,y:0};painel();hud();sujo=true;feito('Serviço entregue',`${h.quem} pagou ${R(h.paga)}.`,'<button data-a="contratos">Ver outros serviços</button>')}
 
 /* ---------- um dia ---------- */
 function passarDia(){S.dia++;const{m,d}=data();
@@ -231,14 +231,18 @@ const AEREA={"sede":[[120,170,258,170,250,246,92,246],[276,170,416,170,422,246,2
 let toqueA=[];
 /* ponto (u,v) de dentro do talhão, de 0 a 1 */
 const dentro=(q,u,v)=>{const ax=q[0]+(q[2]-q[0])*u,bx=q[6]+(q[4]-q[6])*u;return[ax+(bx-ax)*v,q[1]+(q[7]-q[1])*v]};
-function aerea(W,H){const k=devicePixelRatio,cel=cv.clientWidth<=700,topo=el.querySelector('.fbar').offsetHeight*k,
+function aerea(W,H){const k=devicePixelRatio,cel=cv.clientWidth<=700,bar=el.querySelector('.fbar').offsetHeight,gu=el.querySelector('.fguia'),
+ /* no celular o guia fica logo abaixo da barra: a foto começa depois dele */
+ topo=(cel&&gu?.offsetHeight?Math.max(bar,gu.offsetTop+gu.offsetHeight):bar)*k,
  lw=cel?W:W-pan.offsetWidth*k,lh=(cel?H-pan.offsetHeight*k:H)-topo;
  g.fillStyle='#2b3a22';g.fillRect(0,0,W,H);const img=pronta('aer-'+dist);toqueA=[];if(!img)return;
- const e=Math.min(lw/688,lh/384)*zoom*(cel?1.12:1),ox=(lw-688*e)/2+pan2.x,oy=topo+(lh-384*e)/2+pan2.y,P=([x,y])=>[ox+x*e,oy+y*e];
+ const e=Math.min(lw/688,lh/384)*Math.max(1,zoom)*(cel?1.12:1),sx=Math.abs(688*e-lw)/2,sy=Math.abs(384*e-lh)/2;
+ pan2.x=lim(pan2.x,-sx,sx);pan2.y=lim(pan2.y,-sy,sy);
+ const ox=(lw-688*e)/2+pan2.x,oy=topo+(lh-384*e)/2+pan2.y,P=([x,y])=>[ox+x*e,oy+y*e];
  /* a própria foto, ampliada e escurecida, preenche as sobras */
- const c=Math.max(W/688,H/384);g.drawImage(img,(W-688*c)/2,(H-384*c)/2,688*c,384*c);g.fillStyle='rgba(8,14,30,.55)';g.fillRect(0,0,W,H);
+ const c=Math.max(W/688,H/384);g.drawImage(img,(W-688*c)/2,(H-384*c)/2,688*c,384*c);g.fillStyle='rgba(8,14,30,.82)';g.fillRect(0,0,W,H);
  g.drawImage(img,ox,oy,688*e,384*e);
- acessos(AEREA[dist],P,e);
+ g.save();g.beginPath();g.rect(ox,oy,688*e,384*e);g.clip();acessos(AEREA[dist],P,e);g.restore();
  LOTES.filter(l=>l.d===dist).forEach((l,i)=>{const q=AEREA[dist][i],s=S.lotes[l.id],j=S.jobs.find(j=>j.l===l.id),pts=[[0,0],[1,0],[1,1],[0,1]].map(([u,v])=>P(dentro(q,u,v)));
   const caminho=()=>{g.beginPath();pts.forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.closePath()};
   if(s){caminho();g.fillStyle=s.cult?CORES[s.cult]+'55':s.solo==='bruto'?'rgba(70,110,30,.35)':'rgba(0,0,0,0)';g.fill()}
@@ -626,7 +630,7 @@ el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
 let dedos=new Map(),pinca=0;
 let ini=null;cv.onpointerdown=e=>{ini=[e.clientX,e.clientY];cv.setPointerCapture(e.pointerId);dedos.set(e.pointerId,[e.clientX,e.clientY]);pinca=0};
 cv.onpointermove=e=>{const a=dedos.get(e.pointerId);if(!a)return;dedos.set(e.pointerId,[e.clientX,e.clientY]);
- if(dedos.size===2){const[p,q]=[...dedos.values()],h=Math.hypot(p[0]-q[0],p[1]-q[1]);if(pinca)zoom=lim(zoom*h/pinca,.4,4);pinca=h}else{pan2.x+=(e.clientX-a[0])*devicePixelRatio;pan2.y+=(e.clientY-a[1])*devicePixelRatio}sujo=true};
+ if(dedos.size===2){const[p,q]=[...dedos.values()],h=Math.hypot(p[0]-q[0],p[1]-q[1]);if(pinca)zoom=lim(zoom*h/pinca,cena==='aerea'?1:.4,4);pinca=h}else{pan2.x+=(e.clientX-a[0])*devicePixelRatio;pan2.y+=(e.clientY-a[1])*devicePixelRatio}sujo=true};
 cv.onpointerup=cv.onpointercancel=e=>{if((cena==='aerea'||cena==='sitio')&&e.type==='pointerup'&&ini&&Math.hypot(e.clientX-ini[0],e.clientY-ini[1])<8){const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)*devicePixelRatio,y=(e.clientY-r.top)*devicePixelRatio;if(cena==='sitio')Sitio.toque(x,y);else{const t=toqueA.find(([,p])=>noPoligono(x,y,p));if(t)ver(t[0])}}dedos.delete(e.pointerId);pinca=0};
 cv.onwheel=e=>{e.preventDefault();zoom=lim(zoom*Math.exp(-e.deltaY*.0012),cena==='aerea'?1:.4,4);sujo=true};
 let ultP=0;
@@ -646,7 +650,7 @@ function somMotor(){let tipo=null,forca=.5,re=false,impl=false,outro=null;
  Som.laco('re','re',re?.8:0,1,'efeitos');Som.laco('impl','implemento',impl?.8:0,1,'efeitos');
  Som.vol.motor=VOL.motor;Som.vol.efeitos=VOL.efeitos;
  musica.volume=tipo||outro?VOL.musica*.45:VOL.musica}
-function quadro(t){if(!aberto)return;requestAnimationFrame(quadro);const dt=Math.min(.2,(t-antes)/1000||0);antes=t;
+function quadro(t){if(!aberto)return;requestAnimationFrame(quadro);const dt=Math.min(.2,(t-antes)/1000||0);antes=t;el.classList.toggle('faer',cena==='aerea');
  if(typeof Estrada!=="undefined"&&Estrada.ativa())return; /* na estrada o tempo da fazenda fica parado */
 
  /* calendário: 1 dia a cada 10 s (com serviço no lote, no ritmo dele); o ⏩ corre 8 vezes; o treino não gasta tempo */
