@@ -1,5 +1,5 @@
 /* Campo em 3D: arar, plantar, colher, descarregar na carreta e levar ao silo.
-   Modelos CC0 (grab3d.com); chão, lavoura e cenário com as imagens do jogo. */
+   Modelos CC0; chão, lavoura e cenário com as imagens do jogo. */
 window.Campo3D=(()=>{
 if(!window.THREE||!THREE.GLTFLoader)return{falhou:()=>true,mostrar(){},quadro(){},manual:()=>false,pronto:()=>false};
 const T=THREE,PI=Math.PI,EXT=7,CS=.9;

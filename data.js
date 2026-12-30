@@ -1,5 +1,5 @@
 // Conteúdo do Planeta Beberibe. Edite textos, locais e pinos aqui.
-// lugar: [id, nome, x%, y%, texto, cena para o Flow, confirmar?]
+// lugar: [id, nome, x%, y%, texto, cena, confirmar?]
 const DISTRITOS = [
 { id:'sede', nome:'Beberibe (Sede)', cor:'#e8873a', mapa:[365,185],
   resumo:'Sede do município, a cerca de 80 km de Fortaleza. Guarda o centro histórico e o litoral das falésias coloridas.',

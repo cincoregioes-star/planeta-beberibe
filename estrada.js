@@ -91,13 +91,13 @@ function rotulo(txt,x,y,z,larg,cor){const c=document.createElement('canvas');c.w
  const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;const s=new T.Sprite(new T.SpriteMaterial({map:t}));s.scale.set(larg,larg*96/512,1);s.position.set(x,y,z);cena.add(s)}
 
 /* concessionária com o pátio onde se retira o veículo */
-/* prédio da concessionária: a fachada gerada no Flow na frente e o galpão atrás */
+/* prédio da concessionária: a fachada gerada na frente e o galpão atrás */
 function fachada(x,z,h){const L=38,A=L*600/1341,g=new T.Group();g.position.set(x,0,z);g.rotation.y=h;
  const paredes=new T.Mesh(new T.BoxGeometry(L*.86,A*.74,10),new T.MeshLambertMaterial({color:0x8e9194}));paredes.position.set(0,A*.37,-5.1);g.add(paredes);
  const tx=new T.TextureLoader().load('faz/loja-fachada.webp');tx.encoding=T.sRGBEncoding;
  const f=new T.Mesh(new T.PlaneGeometry(L,A),new T.MeshBasicMaterial({map:tx,transparent:true,alphaTest:.4}));f.position.set(0,A/2,0);g.add(f);
  solidoDe(paredes,x,z,h);cena.add(g)}
-/* cada ponto de venda tem a sua fachada gerada no Flow: [arquivo, largura na tela, largura e altura da imagem] */
+/* cada ponto de venda tem a sua fachada gerada: [arquivo, largura na tela, largura e altura da imagem] */
 const PREDIO={sede:['venda-sede',24,1329,673],parajuru:['venda-parajuru',34,1326,570],itapeim:['venda-itapeim',38,1302,447]};
 function montarVendas(){for(const v of vendas){const[x,z]=v.q,h=v.rumo,[arq,L,w,a]=PREDIO[v.pv],A=L*a/w,bx=x-Math.sin(h)*13,bz=z-Math.cos(h)*13;
  const chao=new T.Mesh(new T.CircleGeometry(12,24),new T.MeshLambertMaterial({color:0x3d3b37}));chao.rotation.x=-PI/2;chao.position.set(x,.07,z);cena.add(chao);
